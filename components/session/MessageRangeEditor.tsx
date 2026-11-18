@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { X, GitBranch, FoldVertical } from "lucide-react";
 import { useConversationLayout } from "@/stores/conversation-layout";
+import { parseAssistantMessage } from "@/lib/codex/assistant-message";
 import { useLanguage } from "@/components/i18n/LanguageProvider";
 
 export function MessageRangeEditor({ onClose }: { onClose: () => void }) {
@@ -42,7 +43,7 @@ export function MessageRangeEditor({ onClose }: { onClose: () => void }) {
             <div className="min-w-0 flex-1">
               <span className="mb-1 inline-block text-xs tabular-nums text-[hsl(var(--muted-foreground))]">{index + 1}</span>
               <p className="line-clamp-2 text-sm font-medium leading-relaxed">{turn.prompt?.text ?? t("org.root")}</p>
-              {answer?.type === "agent_message" && <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-[hsl(var(--muted-foreground))]">{answer.text}</p>}
+              {answer?.type === "agent_message" && <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-[hsl(var(--muted-foreground))]">{parseAssistantMessage(answer.text).body}</p>}
             </div>
           </label>;
         })}

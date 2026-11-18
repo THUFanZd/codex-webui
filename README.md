@@ -104,6 +104,7 @@ The default port is 3000. If it is occupied, use `npm run dev -- --port 3001` or
 - **History** lets you browse, replay, and resume Codex sessions, including compressed `.jsonl.zst` archives. Use the message rail to jump to a turn.
 - **Controls** include model, reasoning effort, collaboration mode, sandbox, approval policy, and working directory. Type `/` for commands or `@` for skills. In **Plan** mode, answer structured questions in the timeline.
 - **Reading** supports Markdown, syntax highlighting, LaTeX, and image previews. The interface offers light, dark, and system themes plus English and Simplified Chinese. On narrow screens, open the sidebar from the top-left button and expand **Settings** below the composer.
+- **Memory sources** appear in a collapsed **Sources** section beneath Codex replies that cite them. The copy button copies the reply body.
 
 ### Companion settings
 

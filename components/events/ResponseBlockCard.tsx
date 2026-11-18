@@ -27,6 +27,8 @@ import { useState, useCallback } from "react";
 import type { FileChangeItem, ResponseItem, Usage } from "@/types/api";
 import { Brain, ChevronRight, Wrench, Copy, Check, Loader2 } from "lucide-react";
 import { EventCard } from "./EventCard";
+import { AssistantMessageContent } from "./AssistantMessageContent";
+import { parseAssistantMessage } from "@/lib/codex/assistant-message";
 import { Markdown } from "./Markdown";
 import { formatItemTime, formatDuration, formatTokens } from "@/lib/utils/format";
 import { useToast } from "@/stores/toast";
@@ -76,18 +78,17 @@ export function ResponseBlockCard({
   const [internalExpanded, setInternalExpanded] = useState(false);
   const [copied, setCopied] = useState(false);
   const { toast } = useToast();
+  const finalAnswer = parseAssistantMessage(finalMessage?.type === "agent_message" ? finalMessage.text : "");
 
   const copy = useCallback(() => {
-    const text =
-      finalMessage && finalMessage.type === "agent_message" ? finalMessage.text : "";
-    navigator.clipboard.writeText(text).then(() => {
+    navigator.clipboard.writeText(finalAnswer.body).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 1200);
       toast({ title: "已复制", description: "内容已复制到剪贴板", type: "success", duration: 2000 });
     }).catch(() => {
       toast({ title: "复制失败", description: "请手动选择文本复制", type: "error", duration: 3000 });
     });
-  }, [finalMessage, toast]);
+  }, [finalAnswer.body, toast]);
 
   // 分离中间过程：中间 agent_message / reasoning / 动作
   const intermediateMessages = processItems.filter((i) => i.type === "agent_message");
@@ -115,7 +116,7 @@ export function ResponseBlockCard({
   const previewText = reasoningText
     ? reasoningText.split("\n")[0].slice(0, 100)
     : intermediateMessages.length > 0
-      ? (intermediateMessages[0].text ?? "").replace(/\s+/g, " ").trim().slice(0, 100)
+      ? parseAssistantMessage(intermediateMessages[0].text).body.replace(/\s+/g, " ").trim().slice(0, 100)
       : "";
 
   const actionSummary = summarizeActions(actionItems);
@@ -162,10 +163,6 @@ export function ResponseBlockCard({
     : isRunningTurn
       ? undefined
       : () => setInternalExpanded((v) => !v);
-
-  const finalText = hasFinalMessage && finalMessage!.type === "agent_message"
-    ? finalMessage!.text
-    : "";
 
   return (
     <div className="timeline-item group relative flex gap-3 py-2 px-2">
@@ -293,7 +290,7 @@ export function ResponseBlockCard({
                 {hasIntermediateMessages && (
                   <div className="space-y-1.5">
                     {intermediateMessages.map((item) => (
-                      <Markdown key={item.id}>{item.text}</Markdown>
+                      <AssistantMessageContent key={item.id} message={parseAssistantMessage(item.text)} />
                     ))}
                   </div>
                 )}
@@ -327,7 +324,7 @@ export function ResponseBlockCard({
         )}
 
         {/* 最终输出（始终展开） */}
-        {hasFinalMessage && <Markdown>{finalText}</Markdown>}
+        {hasFinalMessage && <AssistantMessageContent message={finalAnswer} />}
       </div>
 
       {/* 复制按钮（仅在有最终输出时显示） */}

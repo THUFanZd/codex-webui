@@ -119,6 +119,8 @@ const en = {
   "image.previous": "Previous image",
   "image.next": "Next image",
   "image.unavailable": "Image unavailable",
+  "message.memorySources": "Sources",
+  "message.memoryThreads": "Related chat IDs",
   "browserComments.title": "Browser comments",
   "browserComments.request": "Request",
 } as const;
@@ -243,6 +245,8 @@ const zh: Record<MessageKey, string> = {
   "image.previous": "查看上一张图片",
   "image.next": "查看下一张图片",
   "image.unavailable": "图片无法显示",
+  "message.memorySources": "参考来源",
+  "message.memoryThreads": "相关会话编号",
   "browserComments.title": "浏览器批注",
   "browserComments.request": "请求",
 };

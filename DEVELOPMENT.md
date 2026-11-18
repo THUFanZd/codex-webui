@@ -187,6 +187,8 @@ A pure reducer, wired through a React Context provider, with `status` (`idle` / 
 
 Rendered event types (see `EventCard.tsx` dispatcher): `agent_message`, `reasoning`, `command_execution`, `file_change`, `mcp_tool_call`, `web_search`, `plan_update`, `user_message`, `user_input_request`, `error`.
 
+Assistant message cards use `parseAssistantMessage` to separate a complete trailing Codex memory footer from the Markdown body. `AssistantMessageContent` renders references in a collapsed disclosure. Copy buttons and message previews use the parsed body. Live events and replay data retain the original text.
+
 ## Configuration & preferences
 
 `hooks/useConfig.ts` fetches `/api/config` (model/sandbox/approval/effort enums) via SWR and persists per-session preferences, including collaboration mode, to `localStorage` under `codex-webui-prefs-v3` (a `default` object + a `sessions` map). `updatePrefs` accepts an optional explicit session target so project/session selection can write cwd to the intended scope instead of whichever session is currently rendered. Switching models auto-corrects unsupported `effort` values.

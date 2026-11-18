@@ -71,6 +71,34 @@ test("ordinary user messages remain unchanged", () => {
   assert.equal(formatUserMessageForDisplay("普通消息\n第二行"), "普通消息\n第二行");
 });
 
+test("assistant memory footers become sources without swallowing tag examples", () => {
+  const { parseAssistantMessage } = loadTypeScriptModule("lib/codex/assistant-message.ts");
+  const body = "图片底部的 `<oai-mem-citation>` 是引用标签。\n\n正文还有一段。";
+  const threadId = "019c6e27-e55b-73d1-87d8-4e01f1f75043";
+  const footer = [
+    "<oai-mem-citation>",
+    "<citation_entries>",
+    "MEMORY.md:2-4|note=[checked the project location]",
+    "</citation_entries>",
+    "<rollout_ids>",
+    threadId,
+    "</rollout_ids>",
+    "</oai-mem-citation>",
+  ].join("\r\n");
+
+  assert.deepEqual(parseAssistantMessage(body + "\r\n\r\n" + footer), {
+    body,
+    memory: {
+      references: [{ location: "MEMORY.md:2-4", note: "checked the project location" }],
+      threadIds: [threadId],
+    },
+  });
+  const codeExample = ["~~~xml", footer, "~~~"].join("\n");
+  assert.deepEqual(parseAssistantMessage(codeExample), { body: codeExample });
+  const incomplete = body + "\n\n<oai-mem-citation>\n<citation_entries>";
+  assert.deepEqual(parseAssistantMessage(incomplete), { body: incomplete });
+});
+
 test("user message bubbles default to eight-pixel vertical padding", () => {
   const source = fs.readFileSync(
     path.resolve(__dirname, "..", "components/events/UserMessageCard.tsx"),

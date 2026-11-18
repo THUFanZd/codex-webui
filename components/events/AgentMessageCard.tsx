@@ -11,13 +11,14 @@
  *
  * 复制功能：
  * - 鼠标悬停消息卡片时，右下角浮出「复制」按钮
- * - 点击复制原始 markdown 文本（item.text），复制成功后短暂切换为「已复制」
+ * - 点击复制正文 markdown，复制成功后短暂切换为「已复制」
  */
 
 import { useState, useCallback } from "react";
 import type { AgentMessageItem } from "@/types/api";
 import { Copy, Check } from "lucide-react";
-import { Markdown } from "./Markdown";
+import { AssistantMessageContent } from "./AssistantMessageContent";
+import { parseAssistantMessage } from "@/lib/codex/assistant-message";
 import { formatItemTime } from "@/lib/utils/format";
 import { useToast } from "@/stores/toast";
 // codex 官方 logo：渐变色 SVG。
@@ -37,16 +38,17 @@ interface Props {
 export function AgentMessageCard({ item, timestamp, showHeader = true }: Props) {
   const [copied, setCopied] = useState(false);
   const { toast } = useToast();
+  const message = parseAssistantMessage(item.text);
 
   const copy = useCallback(() => {
-    navigator.clipboard.writeText(item.text ?? "").then(() => {
+    navigator.clipboard.writeText(message.body).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 1200);
       toast({ title: "已复制", description: "内容已复制到剪贴板", type: "success", duration: 2000 });
     }).catch(() => {
       toast({ title: "复制失败", description: "请手动选择文本复制", type: "error", duration: 3000 });
     });
-  }, [item.text, toast]);
+  }, [message.body, toast]);
 
   // 续接消息（同一轮后续）：不显示头像/名字，缩进对齐正文（与有头像时的正文左边界对齐）
   // 但仍显示时间戳，方便定位每条子回复的时间
@@ -63,7 +65,7 @@ export function AgentMessageCard({ item, timestamp, showHeader = true }: Props) 
             </span>
           </div>
         )}
-        <Markdown>{item.text}</Markdown>
+        <AssistantMessageContent message={message} />
         <CopyButton copied={copied} onCopy={copy} />
       </div>
     );
@@ -92,7 +94,7 @@ export function AgentMessageCard({ item, timestamp, showHeader = true }: Props) 
             </span>
           )}
         </div>
-        <Markdown>{item.text}</Markdown>
+        <AssistantMessageContent message={message} />
       </div>
       <CopyButton copied={copied} onCopy={copy} />
     </div>
