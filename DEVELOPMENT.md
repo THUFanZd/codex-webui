@@ -327,3 +327,15 @@ The visual layer keeps the existing conversation layout document, session reduce
 The existing response-preview regression check still verifies `min-w-0`, flexible width and ellipsis; it no longer requires italic typography. No new presentation-only unit tests are added. Validate with the existing Node tests, TypeScript, changed-file ESLint, and the isolated showcase in both themes and at narrow width. Keep `NEXT_DIST_DIR` build paths out of committed `tsconfig.json`.
 
 `TopBar` reserves mobile width for the sidebar toggle and critical refresh/Stop actions. Below the `sm` breakpoint, its rate-limit and context bars use `w-10`/`w-12`, and the plan badge is hidden; `sm` restores the original `w-16`/`w-20` bars and badge. The status label can truncate while its icon remains fixed. Include a 320px running state with rate limits, plan type and context usage in browser acceptance checks.
+
+## Windows desktop launcher
+
+`scripts/windows/Install-Shortcut.ps1` creates the desktop shortcut. `Start-CodexWebUI.ps1` compiles the bundled Windows Forms source `DesktopLauncher.cs` using the installed .NET Framework and caches the executable under `.tmp/desktop/`, keyed by its source hash. The installer uses the installed .NET Framework compiler and points the desktop shortcut directly to the native executable. Re-run the installer after updating the launcher source.
+
+The controller uses a project-specific named mutex and activation event to reuse one instance. It starts `desktop-server.cjs` with redirected streams and assigns it to a Windows Job Object with kill-on-close before sending its start handshake. This contains the build, Next.js workers, and subsequently spawned Codex processes in the owned job. Closing the control window requests graceful shutdown for up to 1.5 seconds and then closes the job handle. Windows also closes that handle if the controller exits unexpectedly.
+
+The Node entry point fingerprints application source, dependencies, and local build configuration. Production builds live under `.tmp/desktop/build`. `CODEX_WEBUI_TSCONFIG` directs Next to the launcher's generated TypeScript configuration, leaving the repository TypeScript configuration out of the build's automatic edits. Logs, the last successful fingerprint, and the preferred port are kept under `.tmp/desktop/`.
+
+The HTTP server binds to loopback, preferring the remembered port (3045 initially) and falling back to an OS-assigned port on conflict. Reusing the same port keeps browser preferences under the same origin. A fallback to a different port has its own browser storage. The private startup/stop commands travel over stdin. `/__desktop_health` is a read-only local health response used during verification.
+
+Verify the launcher through the normal desktop shortcut: initial preparation, a cached restart, duplicate-launch activation, a successful page response, and port/process release when the control window closes. The optional `-NoBrowser` bootstrap flag supports control-window checks without opening a browser tab.

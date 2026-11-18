@@ -10,6 +10,7 @@ const nextConfig: NextConfig = {
   typescript: {
     // Catch type errors in dev; don't block production build on minor issues.
     ignoreBuildErrors: false,
+    tsconfigPath: process.env.CODEX_WEBUI_TSCONFIG ?? "tsconfig.json",
   },
 };
 

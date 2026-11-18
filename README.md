@@ -49,6 +49,20 @@ Drag the companion to a free spot in the workspace. Its status follows the curre
 
 ## Quick start
 
+### Windows desktop shortcut
+
+With Node.js and an authenticated Codex CLI available, run these commands once in the project directory.
+
+```powershell
+npm.cmd ci
+powershell.exe -NoProfile -File .\scripts\windows\Install-Shortcut.ps1
+```
+
+Double-click **Codex Web UI** on the desktop. A small control window prepares the current version and opens the browser when ready. The first launch builds the app, and later launches reuse that build until the source or configuration changes. The server remembers its port, using 3045 initially and selecting an available port if needed.
+
+Use **打开界面** to reopen the page and **停止并关闭**, or the control window's close button, to stop the service and its child processes. Keep the control window open while using the app. Opening the shortcut again brings the existing window forward. **查看日志** opens this launch's log for troubleshooting.
+
+
 Use **Node.js 18.18+** and an authenticated [Codex CLI](https://github.com/openai/codex). If you need to set up the CLI, run these commands.
 
 ```bash

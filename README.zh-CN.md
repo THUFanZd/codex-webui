@@ -49,6 +49,20 @@
 
 ## 快速开始
 
+### Windows 桌面快捷方式
+
+电脑已安装 Node.js 并登录 Codex CLI 后，在项目目录执行一次以下命令。
+
+```powershell
+npm.cmd ci
+powershell.exe -NoProfile -File .\scripts\windows\Install-Shortcut.ps1
+```
+
+双击桌面的 **Codex Web UI**。小控制窗口会准备当前版本，服务就绪后自动打开浏览器。首次启动会构建应用，之后在源代码或配置更新时才重新构建。服务会记住使用的端口，初始端口为 3045，遇到占用时自动选择空闲端口。
+
+使用期间保留控制窗口。点击 **打开界面** 可重新打开网页，点击 **停止并关闭** 或窗口右上角的关闭按钮，可结束本次服务及其子进程。重复双击快捷方式会回到已有窗口。遇到启动问题时，点击 **查看日志** 查看本次记录。
+
+
 需要 **Node.js 18.18+** 和已登录的 [Codex CLI](https://github.com/openai/codex)。如需安装 CLI，可执行以下命令。
 
 ```bash
