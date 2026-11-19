@@ -98,12 +98,15 @@ The default port is 3000. If it is occupied, use `npm run dev -- --port 3001` or
 3. In **Folded**, click a record’s title to open it or choose **Continue this record** to append a turn.
 4. To reorganize existing turns, click **Organize messages** and select the first and last turn. The editor includes the complete range. Give the group an optional title and choose tree or folded display. **Restore normal display** ungroups the turns and preserves the messages.
 
+Use the chevron beside a branch question to expand or collapse it. Drag across the question text to select and copy it.
+
 ### Follow the work
 
 - **Live activity** streams answers, commands, file changes, tool calls, and plans. Expand a process summary to inspect the steps or open a file change to view and copy its diff.
 - **History** lets you browse, replay, and resume Codex sessions, including compressed `.jsonl.zst` archives. Use the message rail to jump to a turn.
 - **Controls** include model, reasoning effort, collaboration mode, sandbox, approval policy, and working directory. Type `/` for commands or `@` for skills. In **Plan** mode, answer structured questions in the timeline.
 - **Reading** supports Markdown, syntax highlighting, LaTeX, and image previews. The interface offers light, dark, and system themes plus English and Simplified Chinese. On narrow screens, open the sidebar from the top-left button and expand **Settings** below the composer.
+- **Shared sessions** can be viewed while another Codex client has them open. On Windows the Web UI detects the active writer and pauses sending until the session is available. A blocked question stays in the composer or draft list.
 - **Memory sources** appear in a collapsed **Sources** section beneath Codex replies that cite them. The copy button copies the reply body.
 
 ### Companion settings

@@ -332,8 +332,11 @@ export interface TurnFailedEvent {
   message?: string;
 }
 
+export type SessionWriterStatus = "available" | "busy" | "unknown";
+
 export interface ErrorEvent {
   type: "error";
+  code?: "session_writer_busy";
   message: string;
   /** 附加 stderr（服务端封装） */
   stderr?: string;

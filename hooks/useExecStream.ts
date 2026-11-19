@@ -27,15 +27,24 @@ function pendingUserMessageId(): string {
   return `pending-user-${Date.now()}-${pendingUserMessageCounter++}`;
 }
 
+interface ExecCallbacks {
+  onTurnStarted?: () => void;
+  onWriterBusy?: () => void;
+}
+
 export function useExecStream() {
-  const { dispatch, dispatchEvent } = useActiveSession();
+  const { state, dispatch, dispatchEvent } = useActiveSession();
+  const { status, isReplay, error: previousError } = state;
   const [isRunning, setIsRunning] = useState(false);
 
   const run = useCallback(
-    async (req: ExecRequest) => {
+    async (req: ExecRequest, callbacks?: ExecCallbacks) => {
       const controller = new AbortController();
       claimActiveStream(controller);
       let streamedSessionId = req.resumeSessionId;
+      let turnStarted = false;
+      let writerBusy = false;
+      const pendingId = pendingUserMessageId();
 
       // 新会话从空状态开始；续接会话保留已回放的历史时间线。
       // 两种情况都在请求发出前进入 running，避免 app-server 初始化期间退回欢迎页。
@@ -43,7 +52,7 @@ export function useExecStream() {
       // app-server 的实时通知不保证回传用户输入；先本地显示，避免在启动期间遗漏本轮消息。
       dispatch({
         type: "ADD_PENDING_USER_MESSAGE",
-        item: { id: pendingUserMessageId(), type: "user_message", text: formatUserMessageForDisplay(req.prompt) },
+        item: { id: pendingId, type: "user_message", text: formatUserMessageForDisplay(req.prompt) },
         timestamp: new Date().toISOString(),
       });
 
@@ -59,6 +68,10 @@ export function useExecStream() {
 
         if (!response.ok) {
           const err = await response.json().catch(() => ({ error: "request failed" }));
+          if (err.code === "session_writer_busy") {
+            writerBusy = true;
+            return;
+          }
           dispatchEvent({
             type: "error",
             message: err.error || `HTTP ${response.status}`,
@@ -69,6 +82,15 @@ export function useExecStream() {
         await consumeSseStream(
           response,
           (event) => {
+            if (!isActiveStream(controller) || controller.signal.aborted) return;
+            if (event.type === "error" && event.code === "session_writer_busy" && !turnStarted) {
+              writerBusy = true;
+              return;
+            }
+            if (event.type === "turn.started" && !turnStarted) {
+              turnStarted = true;
+              callbacks?.onTurnStarted?.();
+            }
             if (event.type === "thread.started") {
               streamedSessionId = event.thread_id;
               // 新会话的首轮完成后也应能直接续接；ephemeral 会话没有可恢复的 rollout。
@@ -84,7 +106,7 @@ export function useExecStream() {
         );
 
         // exec 的公开 JSON 流不含底层 token_count；结束后从 rollout 补齐权威快照。
-        if (streamedSessionId && !controller.signal.aborted) {
+        if (streamedSessionId && !writerBusy && !controller.signal.aborted) {
           try {
             const snapshot = await fetchUsageSnapshot(streamedSessionId, controller.signal);
             dispatchEvent({ type: "usage.updated", snapshot });
@@ -102,11 +124,19 @@ export function useExecStream() {
           });
         }
       } finally {
+        if (!turnStarted && isActiveStream(controller)) {
+          dispatch({
+            type: "DISCARD_PENDING_SEND",
+            id: pendingId,
+            restore: writerBusy ? { status, isReplay, error: previousError } : undefined,
+          });
+          if (writerBusy) callbacks?.onWriterBusy?.();
+        }
         setIsRunning(false);
         releaseActiveStream(controller);
       }
     },
-    [dispatch, dispatchEvent],
+    [dispatch, dispatchEvent, status, isReplay, previousError],
   );
 
   const abort = useCallback(() => {

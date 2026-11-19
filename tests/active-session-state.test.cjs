@@ -190,3 +190,21 @@ test("global rate limits are restored after a page reload", () => {
   saveCachedRateLimits(storage, rateLimits);
   assert.deepEqual(loadCachedRateLimits(storage), rateLimits);
 });
+
+test("a busy writer rolls back only the unconfirmed send", () => {
+  const { initialState, reducer } = loadStateMachine();
+  const previous = { ...initialState, status: "completed", isReplay: true, resumeSessionId: "session-1" };
+  const history = { id: "sent", type: "user_message", text: "Earlier question" };
+  let state = event(reducer, previous, { type: "item.completed", item: history });
+  state = reducer(state, { type: "START_EXECUTION", resumeSessionId: "session-1" });
+  state = reducer(state, { type: "ADD_PENDING_USER_MESSAGE",
+    item: { id: "pending", type: "user_message", text: "Unsent question" },
+  });
+  state = reducer(state, { type: "DISCARD_PENDING_SEND", id: "pending",
+    restore: { status: previous.status, isReplay: previous.isReplay, error: previous.error },
+  });
+  assert.deepEqual(state.timeline.map((entry) => entry.item), [history]);
+  assert.equal(state.resumeSessionId, "session-1");
+  assert.equal(state.status, "completed");
+  assert.equal(state.isReplay, true);
+});

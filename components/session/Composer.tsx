@@ -15,6 +15,7 @@
  */
 
 import { useState, useCallback, useRef, useEffect, useMemo } from "react";
+import useSWR from "swr";
 import { useConversationLayout } from "@/stores/conversation-layout";
 import { branchPrompt, type QuestionDraft } from "@/lib/session/conversation-layout";
 import { useExecStream } from "@/hooks/useExecStream";
@@ -28,8 +29,15 @@ import {
   filterSlashCommands,
   type SlashCommand,
 } from "@/lib/codex/slash-commands";
-import type { SkillInfo } from "@/types/api";
+import type { SessionWriterStatus, SkillInfo } from "@/types/api";
+import { useShowcaseMode } from "@/components/showcase/showcase-context";
 import { useLanguage } from "@/components/i18n/LanguageProvider";
+
+async function fetchWriterStatus(url: string): Promise<SessionWriterStatus> {
+  const response = await fetch(url, { cache: "no-store" });
+  if (!response.ok) return "unknown";
+  return (await response.json()).status;
+}
 
 export function Composer() {
   const { t } = useLanguage();
@@ -39,6 +47,9 @@ export function Composer() {
   const { state, dispatch } = useActiveSession();
   const layout = useConversationLayout();
   const [value, setValue] = useState("");
+  const [waitingDraftId, setWaitingDraftId] = useState<string | null>(null);
+  const [conflictSessionId, setConflictSessionId] = useState<string | null>(null);
+  const showcase = useShowcaseMode();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   // slash 命令菜单状态
@@ -52,6 +63,18 @@ export function Composer() {
   const running = isRunning || state.status === "running";
   const disabled = !prefs?.cwd;
   const resumeId = state.resumeSessionId;
+  const writerStatusKey = resumeId && !showcase ? "/api/sessions/" + encodeURIComponent(resumeId) + "/writer-status" : null;
+  const { data: writerStatus, mutate: updateWriterStatus } = useSWR(writerStatusKey, fetchWriterStatus, {
+    refreshInterval: running ? 0 : 2500,
+    revalidateOnFocus: !running,
+  });
+  const writerBusy = writerStatus === "busy";
+  const showWriterConflict = !running && (writerBusy ||
+    !!resumeId && conflictSessionId === resumeId && writerStatus !== "available");
+
+  useEffect(() => {
+    if (writerStatusKey && !running) void updateWriterStatus();
+  }, [running, updateWriterStatus, writerStatusKey]);
 
   // 从输入值中提取 slash 前缀（仅在首字符为 / 且未含空格时触发）
   const slashPrefix = useMemo(() => {
@@ -171,29 +194,47 @@ export function Composer() {
   );
 
   const execute = (text: string, draft?: QuestionDraft) => {
-    if (running || disabled || !prefs?.cwd || !layout.ready) return;
+    if (running || writerBusy || disabled || !prefs?.cwd || !layout.ready) return;
     const group = layout.doc.groups.find((entry) => entry.id === (draft?.groupId ?? layout.doc.activeGroupId));
     const parentId = draft ? draft.parentId : layout.doc.replyToId;
     const parentKey = group?.nodes.find((node) => node.id === parentId)?.turnId ?? group?.anchorTurnId;
     const parent = group?.type === "tree" ? layout.turns.find((turn) => turn.id === parentKey) : undefined;
-    layout.attachTurn("question-" + (resumeId ? layout.turns.length : 0), draft);
+    const turnId = "question-" + (resumeId ? layout.turns.length : 0);
+    const sentValue = value;
+    if (resumeId && draft) setWaitingDraftId(draft.id);
+    if (!resumeId) {
+      layout.attachTurn(turnId, draft);
+      if (!draft) setValue("");
+    }
+    setConflictSessionId(null);
     void run({
       prompt: branchPrompt(text, parent),
       cwd: prefs.cwd, model: prefs.model, effort: prefs.effort,
       sandbox: prefs.sandbox, approvalPolicy: prefs.approvalPolicy,
       collaborationMode: prefs.collaborationMode ?? "default",
       skipGitRepoCheck: true, resumeSessionId: resumeId ?? undefined,
-    });
+    }, {
+      onTurnStarted: () => {
+        if (!resumeId) return;
+        layout.attachTurn(turnId, draft);
+        setWaitingDraftId(null);
+        if (!draft) setValue((current) => current === sentValue ? "" : current);
+      },
+      onWriterBusy: () => {
+        setConflictSessionId(resumeId);
+        void updateWriterStatus("busy", { revalidate: false });
+      },
+    }).finally(() => setWaitingDraftId(null));
   };
   const send = () => {
     const text = value.trim();
     if (!text || disabled || !layout.ready) return;
-    if (layout.doc.mode === "tree") layout.addDraft(text);
-    else {
-      if (running) return;
+    if (layout.doc.mode === "tree") {
+      layout.addDraft(text);
+      setValue("");
+    } else {
       execute(text);
     }
-    setValue("");
     textareaRef.current?.focus();
   };
 
@@ -309,15 +350,20 @@ export function Composer() {
             <X className="ml-1 inline h-3 w-3" />
           </button>}
         </div>
+        {showWriterConflict && (
+          <p role="status" className="mb-2 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--surface-2))] px-3 py-2 text-sm text-foreground">
+            {t("composer.writerConflict")}
+          </p>
+        )}
         {layout.doc.drafts.length > 0 && <div className="mb-3 rounded-lg border border-[hsl(var(--primary)/0.18)] bg-[hsl(var(--primary)/0.025)] p-3" aria-label={t("org.drafts")}>
           <div className="mb-2 flex items-center gap-2 text-xs font-medium text-[hsl(var(--muted-foreground))]"><GitBranch className="h-3.5 w-3.5 text-[hsl(var(--primary))]" />{t("org.drafts")}<span className="rounded bg-[hsl(var(--primary)/0.09)] px-1.5 text-[hsl(var(--primary))]">{layout.doc.drafts.length}</span></div>
           <div className="max-h-40 space-y-2 overflow-y-auto">
             {layout.doc.drafts.map((draft) => <div key={draft.id} className="draft-row flex items-center gap-2 pl-2.5">
-              <textarea aria-label={t("org.draftText")} rows={1} value={draft.text} onChange={(event) => layout.editDraft(draft.id, event.target.value)}
+              <textarea aria-label={t("org.draftText")} rows={1} value={draft.text} readOnly={waitingDraftId === draft.id} onChange={(event) => layout.editDraft(draft.id, event.target.value)}
                 className="min-w-0 flex-1 resize-y rounded-md border border-[hsl(var(--overlay)/0.08)] bg-[hsl(var(--surface))] px-2.5 py-1.5 text-sm leading-relaxed focus-ring" />
-              <button type="button" onClick={() => execute(draft.text.trim(), draft)} disabled={running || disabled || !draft.text.trim()}
+              <button type="button" onClick={() => execute(draft.text.trim(), draft)} disabled={running || writerBusy || disabled || !draft.text.trim()}
                 className="rounded-md bg-[hsl(var(--primary)/0.1)] px-2.5 py-1.5 text-xs text-[hsl(var(--primary))] disabled:opacity-40 focus-ring">{t("org.send")}</button>
-              <button type="button" aria-label={t("org.removeDraft")} onClick={() => layout.removeDraft(draft.id)}
+              <button type="button" aria-label={t("org.removeDraft")} disabled={waitingDraftId === draft.id} onClick={() => layout.removeDraft(draft.id)}
                 className="rounded-md p-1 text-[hsl(var(--muted-foreground))] focus-ring"><X className="h-3.5 w-3.5" /></button>
             </div>)}
           </div>
@@ -384,7 +430,7 @@ export function Composer() {
             {(!running || layout.doc.mode === "tree") && (
               <button
                 onClick={send}
-                disabled={!value.trim() || disabled || !layout.ready}
+                disabled={!value.trim() || disabled || !layout.ready || (writerBusy && layout.doc.mode !== "tree")}
                 className={"composer-submit inline-flex shrink-0 items-center justify-center rounded-lg bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))] hover:bg-[hsl(var(--primary)/0.88)] disabled:opacity-30 disabled:cursor-not-allowed focus-ring " + (layout.doc.mode === "tree" ? "h-8 gap-1 px-2.5 text-xs font-medium" : "h-8 w-8")}
                 title={layout.doc.mode === "tree" ? t("org.add") : "Send (Enter)"}
                 aria-label={layout.doc.mode === "tree" ? t("org.add") : "Send (Enter)"}

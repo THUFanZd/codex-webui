@@ -107,6 +107,15 @@ export function reducer(state: ActiveSessionState, action: Action): ActiveSessio
         ],
       };
 
+    case "DISCARD_PENDING_SEND":
+      return {
+        ...state,
+        ...action.restore,
+        timeline: state.timeline.filter((entry) =>
+          !(entry.kind === "item" && entry.id === action.id && entry.pendingUserMessage),
+        ),
+      };
+
     case "SET_GLOBAL_RATE_LIMITS":
       return { ...state, rateLimits: action.rateLimits };
 

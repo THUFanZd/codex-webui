@@ -61,12 +61,15 @@ export function ConversationRegion({ region, onOpenDiff }: {
           return <div key={node.id} id={"conversation-" + turn.id} data-depth={depth > 0 ? "nested" : "root"} style={{ marginLeft: Math.min(depth, 6) * 18 }}
             className="branch-node">
             <div className="flex items-start gap-1.5">
-              <button onClick={() => layout.toggle(region.id, node.id)} aria-expanded={!node.collapsed}
-                className="branch-question flex min-w-0 flex-1 items-start gap-2 rounded-lg px-2.5 py-2 text-left text-sm font-medium focus-ring">
-                <ChevronRight className={"region-disclosure mt-1 h-3 w-3 shrink-0 text-[hsl(var(--primary))] " + (!node.collapsed ? "rotate-90" : "")} />
-                <span className={"min-w-0 flex-1 " + (node.collapsed ? "line-clamp-2" : "whitespace-pre-wrap break-words")}>{turn.prompt?.text ?? t("org.root")}</span>
+              <div className="branch-question flex min-w-0 flex-1 items-start gap-1.5 rounded-lg px-2.5 py-2 text-sm font-medium">
+                <button type="button" onClick={() => layout.toggle(region.id, node.id)}
+                  aria-expanded={!node.collapsed} aria-label={t(node.collapsed ? "org.expandQuestion" : "org.collapseQuestion")}
+                  className="-ml-1 flex h-5 w-5 shrink-0 items-center justify-center rounded text-[hsl(var(--primary))] hover:bg-[hsl(var(--primary)/0.09)] focus-ring">
+                  <ChevronRight aria-hidden="true" className={"region-disclosure h-3 w-3 " + (!node.collapsed ? "rotate-90" : "")} />
+                </button>
+                <span className={"min-w-0 flex-1 select-text " + (node.collapsed ? "line-clamp-2" : "whitespace-pre-wrap break-words")}>{turn.prompt?.text ?? t("org.root")}</span>
                 {busy && <Loader2 className="mt-1 h-3 w-3 shrink-0 animate-spin text-[hsl(var(--primary))]" />}
-              </button>
+              </div>
               <button aria-label={t("org.follow")} title={t("org.follow")} onClick={() => followUp(node.id)}
                 className="mt-1 rounded-md p-1.5 text-[hsl(var(--primary))] hover:bg-[hsl(var(--primary)/0.08)] focus-ring"><CornerDownRight className="h-3.5 w-3.5" /></button>
             </div>

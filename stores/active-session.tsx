@@ -106,6 +106,7 @@ export type Action =
   | { type: "FINISH_REPLAY" }
   | { type: "START_EXECUTION"; resumeSessionId: string | null }
   | { type: "ADD_PENDING_USER_MESSAGE"; item: UserMessageItem; timestamp?: string }
+  | { type: "DISCARD_PENDING_SEND"; id: string; restore?: Pick<ActiveSessionState, "status" | "isReplay" | "error"> }
   | { type: "SET_GLOBAL_RATE_LIMITS"; rateLimits: RateLimits | null }
   | { type: "SET_RESUME"; sessionId: string | null };
 
