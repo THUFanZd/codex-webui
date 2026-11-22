@@ -112,7 +112,11 @@ export async function POST(request: NextRequest): Promise<Response> {
         const params = (message.params ?? {}) as Record<string, unknown>;
 
         if (method === "turn/started") {
-          emit({ type: "turn.started", startedAt: readTurnTime(params, "startedAt") });
+          emit({
+            type: "turn.started",
+            turnId: readString(params.turn, "id") ?? undefined,
+            startedAt: readTurnTime(params, "startedAt"),
+          });
         } else if (method === "item/completed") {
           const item = params.item as Record<string, unknown> | undefined;
           if (item) {

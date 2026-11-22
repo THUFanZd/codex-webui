@@ -210,6 +210,14 @@
   .branch-node[data-depth="nested"]::after { left: -0.22rem; }
   .branch-question { background: hsl(var(--primary) / 0.045); }
   .branch-question:hover { background: hsl(var(--primary) / 0.085); }
+  .topic-tree-link {
+    @apply block max-w-full truncate rounded px-2 py-1.5 text-left disabled:opacity-40;
+  }
+  .topic-tree-link:hover,
+  .topic-tree-link[aria-current="page"] {
+    background: hsl(var(--primary) / 0.08);
+    color: hsl(var(--primary));
+  }
   .fold-turn + .fold-turn { border-top: 1px solid hsl(var(--border-subtle)); padding-top: 0.8rem; }
   .composer-mode { transition: color 140ms ease, background-color 140ms ease, box-shadow 140ms ease; }
   .composer-mode[aria-pressed="true"] { box-shadow: 0 1px 3px hsl(var(--overlay) / 0.08); }

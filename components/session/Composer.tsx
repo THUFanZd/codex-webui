@@ -14,7 +14,7 @@
  * - 无 cwd 时禁用
  */
 
-import { useState, useCallback, useRef, useEffect, useMemo } from "react";
+import { useState, useCallback, useRef, useEffect, useMemo, type SetStateAction } from "react";
 import useSWR from "swr";
 import { useConversationLayout } from "@/stores/conversation-layout";
 import { branchPrompt, type QuestionDraft } from "@/lib/session/conversation-layout";
@@ -46,7 +46,7 @@ export function Composer() {
   const { run, abort, isRunning } = useExecStream();
   const { state, dispatch } = useActiveSession();
   const layout = useConversationLayout();
-  const [value, setValue] = useState("");
+  const [draftsByChat, setDraftsByChat] = useState<Record<string, string>>({});
   const [waitingDraftId, setWaitingDraftId] = useState<string | null>(null);
   const [conflictSessionId, setConflictSessionId] = useState<string | null>(null);
   const showcase = useShowcaseMode();
@@ -63,6 +63,15 @@ export function Composer() {
   const running = isRunning || state.status === "running";
   const disabled = !prefs?.cwd;
   const resumeId = state.resumeSessionId;
+  const draftKey = resumeId ?? "new";
+  const value = draftsByChat[draftKey] ?? "";
+  const setValue = useCallback((change: SetStateAction<string>) => {
+    setDraftsByChat((drafts) => {
+      const previous = drafts[draftKey] ?? "";
+      const next = typeof change === "function" ? change(previous) : change;
+      return previous === next ? drafts : { ...drafts, [draftKey]: next };
+    });
+  }, [draftKey]);
   const writerStatusKey = resumeId && !showcase ? "/api/sessions/" + encodeURIComponent(resumeId) + "/writer-status" : null;
   const { data: writerStatus, mutate: updateWriterStatus } = useSWR(writerStatusKey, fetchWriterStatus, {
     refreshInterval: running ? 0 : 2500,
@@ -172,7 +181,7 @@ export function Composer() {
         }
       });
     },
-    [abort, dispatch],
+    [abort, dispatch, setValue],
   );
 
   /** 选中某个 skill 后的处理：将末尾的 @<filter> 替换为 @<skill-name> */
@@ -190,7 +199,7 @@ export function Composer() {
         }
       });
     },
-    [value],
+    [setValue, value],
   );
 
   const execute = (text: string, draft?: QuestionDraft) => {

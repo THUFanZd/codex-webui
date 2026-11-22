@@ -12,6 +12,7 @@ import { ConversationTurnCard } from "./ConversationTurnCard";
 import { ConversationRegion } from "./ConversationRegion";
 import { MessageRangeEditor } from "./MessageRangeEditor";
 import { ConversationNav } from "./ConversationNav";
+import { TopicTree } from "./TopicControls";
 
 export function EventTimeline({ onOpenDiff }: { onOpenDiff: (item: FileChangeItem) => void }) {
   const { state } = useActiveSession();
@@ -50,7 +51,8 @@ export function EventTimeline({ onOpenDiff }: { onOpenDiff: (item: FileChangeIte
     setActiveAnchor(anchors.findIndex((anchor) => anchor.index === index));
   };
   return <div className="relative flex h-full flex-col bg-background">
-    <div className="flex shrink-0 items-center justify-end border-b border-[hsl(var(--border-subtle))] bg-[hsl(var(--surface))] px-4 py-1.5">
+    <div className="flex shrink-0 items-start justify-end gap-2 border-b border-[hsl(var(--border-subtle))] bg-[hsl(var(--surface))] px-4 py-1.5">
+      <TopicTree />
       <button disabled={!layout.turns.length || state.status === "running" || !layout.ready}
         onClick={() => setEditing(true)} className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--overlay)/0.05)] disabled:opacity-35 focus-ring">
         <ListChecks className="h-3.5 w-3.5" />{t("org.edit")}

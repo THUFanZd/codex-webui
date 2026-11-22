@@ -303,6 +303,7 @@ export interface ThreadStartedEvent {
 
 export interface TurnStartedEvent {
   type: "turn.started";
+  turnId?: string;
   /** turn 开始时间（Unix 秒，回放来自 task_started.started_at；实时用 Date.now()） */
   startedAt?: number;
 }

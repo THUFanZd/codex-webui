@@ -17,6 +17,24 @@ function load(relative) {
   return loaded.exports;
 }
 const { conversationTurns, emptyLayout, regroupRange, layoutUnits, readLayout, branchPrompt, attachLayoutTurn } = load("lib/session/conversation-layout.ts");
+const { buildTopicTree } = load("lib/session/topics.ts");
+
+test("native topic forks keep siblings and nested children under their own root", () => {
+  const record = (threadId, parentThreadId, parentTurnId) => ({ threadId, parentThreadId, parentTurnId });
+  const records = [
+    record("topic-a", "main", "reply-1"),
+    record("topic-b", "main", "reply-1"),
+    record("topic-a-child", "topic-a", "reply-2"),
+    record("unrelated-topic", "another-chat", "reply-1"),
+  ];
+  const { rootThreadId, nodes, currentTopic, count } = buildTopicTree("topic-a-child", records);
+  assert.equal(rootThreadId, "main");
+  assert.equal(currentTopic.parentThreadId, "topic-a");
+  assert.deepEqual(nodes.map(({ topic }) => topic.threadId), ["topic-a", "topic-b"]);
+  assert.deepEqual(nodes[0].children.map(({ topic }) => topic.threadId), ["topic-a-child"]);
+  assert.equal(count, 3);
+});
+
 const user = (id, text) => ({ kind: "item", id, item: { id, type: "user_message", text } });
 const answer = (id, text) => ({ kind: "item", id, item: { id, type: "agent_message", text } });
 const boundary = (id) => ({ kind: "turn", id, status: "completed" });

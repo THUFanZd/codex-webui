@@ -100,6 +100,12 @@ The default port is 3000. If it is occupied, use `npm run dev -- --port 3001` or
 
 Use the chevron beside a branch question to expand or collapse it. Drag across the question text to select and copy it.
 
+### Fork a topic
+
+Choose **New topic** beneath a finished answer and name the topic. Codex creates a separate chat with the history through that answer. Create several topics from the same answer, or fork another topic from a reply inside a topic. Open a topic beneath its source answer or use **Topic tree** to move between the main chat and its branches.
+
+The display-only **Tree** mode still organizes messages within one chat. Topic forks require a Codex CLI that supports `thread/fork` with `lastTurnId`.
+
 ### Follow the work
 
 - **Live activity** streams answers, commands, file changes, tool calls, and plans. Expand a process summary to inspect the steps or open a file change to view and copy its diff.

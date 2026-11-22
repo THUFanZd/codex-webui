@@ -17,6 +17,8 @@
 
 import { useState, useCallback } from "react";
 import { ConversationLayoutProvider } from "@/stores/conversation-layout";
+import { TopicProvider } from "@/stores/topics";
+import { TopicDialog } from "@/components/session/TopicControls";
 import { Sidebar } from "./Sidebar";
 import { TopBar } from "./TopBar";
 import { SessionView } from "@/components/session/SessionView";
@@ -30,7 +32,7 @@ import type { FileChangeItem } from "@/types/api";
 import { useActiveSession } from "@/stores/active-session";
 
 export function AppShell() {
-  return <ConversationLayoutProvider><AppShellContent /></ConversationLayoutProvider>;
+  return <ConversationLayoutProvider><TopicProvider><AppShellContent /></TopicProvider></ConversationLayoutProvider>;
 }
 
 function AppShellContent() {
@@ -71,6 +73,7 @@ function AppShellContent() {
       {/* 全局通知（右下角 toast） */}
       <Toaster />
       <WebCompanion />
+      <TopicDialog />
     </div>
   );
 }

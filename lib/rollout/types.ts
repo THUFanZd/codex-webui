@@ -11,7 +11,7 @@
  * 与实时 exec 流共用前端 reducer。
  */
 
-import type { ResponseItem, SessionMeta, Usage } from "@/types/api";
+import type { ResponseItem, SessionMeta, TurnStartedEvent, Usage } from "@/types/api";
 
 /** rollout 文件首行 */
 export interface SessionMetaLine {
@@ -138,12 +138,6 @@ export interface ReplaySessionMetaEvent {
   meta: SessionMeta;
 }
 
-/** 回放产出的 turn.started 事件 */
-export interface ReplayTurnStartedEvent {
-  type: "turn.started";
-  startedAt?: number;
-}
-
 /** 回放产出的 item.completed 事件 */
 export interface ReplayItemEvent {
   type: "item.completed";
@@ -175,7 +169,7 @@ export interface ReplayUsageUpdatedEvent {
 /** 回放产出的事件联合 */
 export type ReplayEvent =
   | ReplaySessionMetaEvent
-  | ReplayTurnStartedEvent
+  | TurnStartedEvent
   | ReplayItemEvent
   | ReplayTurnCompletedEvent
   | ReplayRateLimitsEvent

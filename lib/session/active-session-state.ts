@@ -152,6 +152,7 @@ function handleEvent(state: ActiveSessionState, event: SseEvent): ActiveSessionS
           {
             kind: "turn",
             id: `turn_${turnCounter++}`,
+            codexTurnId: event.turnId,
             status: "running",
             startedAt: event.startedAt,
           },

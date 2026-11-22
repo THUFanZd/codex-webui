@@ -46,6 +46,7 @@ import {
 export interface TurnEntry {
   kind: "turn";
   id: string;
+  codexTurnId?: string;
   status: "running" | "completed" | "failed";
   usage?: Usage;
   /** turn 开始时间（Unix 秒） */

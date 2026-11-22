@@ -219,6 +219,12 @@ MessageRangeEditor uses a modal dialog with inclusive start/end selection of com
 
 Run npm test for turn projection, contiguity, reversible grouping, overlapping groups, nested relationships, session storage and branch prompt formatting. Browser validation can use /showcase without invoking Codex. Set NEXT_DIST_DIR to an ignored directory such as .tmp/next-organization when testing alongside an existing production instance, so generated assets remain separate.
 
+### Real topic forks
+
+The timeline carries the native Codex turn ID from both live `turn/started` and persisted `task_started` events. `POST /api/topics` makes a persistent Codex `thread/fork` through the selected `lastTurnId`. It verifies the child's latest stored turn before making the topic visible. The new chat can then use the existing replay and resume paths.
+
+`GET /api/topics` reads the Web UI's topic index. Each fork has one atomic JSON record under `CODEX_HOME/codex-webui/topics` containing its title, child thread ID, parent thread ID, and source turn ID. The UI builds the tree from those edges and links them to the original reply. The index is separate from browser-only Tree/Fold display preferences, and no conversation text is stored in the index.
+
 ## CLI compatibility and history I/O
 
 - Both live app-server file changes and persisted FileChange maps use lib/codex/file-change.ts. It accepts structured or legacy string kinds, preserves update diffs and move paths, and turns add/delete file content into unified diffs.

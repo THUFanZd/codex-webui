@@ -239,7 +239,8 @@ function mapEventMsg(
     case "task_started": {
       const startedAt = typeof p.started_at === "number" ? p.started_at : undefined;
       ctx.setStartedAt(startedAt);
-      events.push({ type: "turn.started", startedAt });
+      const turnId = typeof p.turn_id === "string" ? p.turn_id : undefined;
+      events.push({ type: "turn.started", turnId, startedAt });
       break;
     }
 

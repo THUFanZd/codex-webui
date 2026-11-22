@@ -3,6 +3,14 @@ export type LanguagePreference = Locale | "system";
 
 const en = {
   "org.modeLabel": "Message display",
+  "topic.tree": "Topic tree",
+  "topic.root": "Main chat",
+  "topic.new": "New topic",
+  "topic.title": "Topic title",
+  "topic.create": "Create topic",
+  "topic.creating": "Creating…",
+  "topic.failed": "Could not create the topic",
+  "topic.forkHelp": "Start a separate Codex chat with the history up to this reply.",
   "org.normal": "Normal",
   "org.tree": "Tree",
   "org.fold": "Folded",
@@ -132,6 +140,14 @@ export type MessageKey = keyof typeof en;
 
 const zh: Record<MessageKey, string> = {
   "org.modeLabel": "消息显示",
+  "topic.tree": "话题树",
+  "topic.root": "主会话",
+  "topic.new": "新建话题",
+  "topic.title": "话题名称",
+  "topic.create": "创建话题",
+  "topic.creating": "创建中…",
+  "topic.failed": "创建话题失败",
+  "topic.forkHelp": "创建一个独立的 Codex 会话，继承到这条回答为止。",
   "org.normal": "普通",
   "org.tree": "树状",
   "org.fold": "折叠",
