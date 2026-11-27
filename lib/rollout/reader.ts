@@ -1,142 +1,74 @@
-/**
- * rollout 文件逐行读取器。
- *
- * 透明处理 .jsonl 与 .jsonl.zst：
- * - .jsonl：fs.createReadStream + 按行切分
- * - .jsonl.zst：fs.createReadStream → fzstd 流式解压 → 按行切分
- *
- * plain 与 zst 并存时由 paths.ts 优先返回 plain。
- */
+/** Stream JSONL and Zstandard-compressed rollout records. */
 
 import { createReadStream } from "node:fs";
 import { createInterface } from "node:readline";
-import { Transform, pipeline } from "node:stream";
+import { Readable, Transform, pipeline } from "node:stream";
 import { Decompress } from "fzstd";
 import type { RolloutLine } from "./types";
 import { isCompressed } from "./paths";
 
-/**
- * 逐行读取 rollout 文件，yield 解析后的 RolloutLine。
- * 解析失败的行跳过（不中断）。
- */
-export async function* readRolloutLines(filePath: string): AsyncIterable<RolloutLine> {
-  const compressed = isCompressed(filePath);
-  let stream: NodeJS.ReadableStream;
+export type RolloutSource = string | AsyncIterable<RolloutLine>;
 
-  if (compressed) {
-    stream = createZstdDecompressStream(filePath);
-  } else {
-    stream = createReadStream(filePath, { encoding: "utf8" });
-  }
-
-  const rl = createInterface({ input: stream, crlfDelay: Infinity });
-
-  for await (const line of rl) {
-    const trimmed = line.trim();
-    if (!trimmed) continue;
-    try {
-      const obj = JSON.parse(trimmed);
-      if (typeof obj === "object" && obj !== null && typeof obj.type === "string") {
-        yield obj as RolloutLine;
+/** Read an exact prefix of the decoded file, regardless of compression or Unicode. */
+async function* readPrefix(source: Readable, remaining: number): AsyncIterable<Buffer> {
+  try {
+    if (remaining === 0) return;
+    for await (const chunk of source) {
+      const bytes = chunk as Buffer;
+      if (bytes.length >= remaining) {
+        if (bytes[remaining - 1] !== 10) throw new Error("Session history cutoff splits a JSONL record");
+        yield bytes.subarray(0, remaining);
+        return;
       }
-    } catch {
-      // 损坏行跳过
+      remaining -= bytes.length;
+      yield bytes;
     }
+    throw new Error("Session history ends before its saved cutoff");
+  } finally {
+    source.destroy();
   }
 }
 
-/** 仅读取首行（session_meta），用于列表与元数据接口 */
-export async function readFirstLine(filePath: string): Promise<RolloutLine | null> {
-  const compressed = isCompressed(filePath);
-  let stream: NodeJS.ReadableStream;
-
-  if (compressed) {
-    stream = createZstdDecompressStream(filePath);
-  } else {
-    stream = createReadStream(filePath, { encoding: "utf8" });
-  }
-
-  const rl = createInterface({ input: stream, crlfDelay: Infinity });
-
+export async function* readRolloutLines(filePath: string, endByteOffset?: number): AsyncIterable<RolloutLine> {
+  const source = isCompressed(filePath) ? createZstdDecompressStream(filePath) : createReadStream(filePath);
+  const stream = endByteOffset === undefined ? source : Readable.from(readPrefix(source, endByteOffset));
+  const lines = createInterface({ input: stream, crlfDelay: Infinity });
   try {
-    for await (const line of rl) {
-      rl.close();
-      destroyStream(stream);
-      const trimmed = line.trim();
-      if (!trimmed) return null;
+    for await (const line of lines) {
       try {
-        const obj = JSON.parse(trimmed);
-        if (typeof obj === "object" && obj !== null) {
-          return obj as RolloutLine;
-        }
-      } catch {
-        return null;
-      }
+        const record = JSON.parse(line);
+        if (record && typeof record === "object" && typeof record.type === "string") yield record as RolloutLine;
+      } catch { /* Skip malformed lines in older rollouts. */ }
     }
-  } catch {
-    /* ignore */
+  } finally {
+    lines.close();
+    stream.destroy();
+    source.destroy();
   }
+}
+
+export async function readFirstLine(filePath: string): Promise<RolloutLine | null> {
+  try {
+    for await (const line of readRolloutLines(filePath)) return line;
+  } catch { /* The file may have moved or become unreadable. */ }
   return null;
 }
 
-/** 安全销毁流（兼容 Node Readable 与 web ReadableStream） */
-function destroyStream(stream: NodeJS.ReadableStream): void {
-  try {
-    const s = stream as NodeJS.ReadableStream & { destroy?: () => void };
-    s.destroy?.();
-  } catch {
-    /* ignore */
-  }
-}
-
-/**
- * 读取前 N 行（用于提取首条用户消息预览）。
- * 找到目标后立即关闭流，避免读取大文件全部内容。
- */
+/** Close the underlying stream as soon as a suitable preview is available. */
 export async function readLinesUntil(
-  filePath: string,
+  source: RolloutSource,
   predicate: (line: RolloutLine, index: number) => boolean,
   maxLines = 200,
 ): Promise<RolloutLine[]> {
-  const compressed = isCompressed(filePath);
-  const stream = compressed
-    ? createZstdDecompressStream(filePath)
-    : createReadStream(filePath, { encoding: "utf8" });
-
-  const rl = createInterface({ input: stream, crlfDelay: Infinity });
   const collected: RolloutLine[] = [];
-  let i = 0;
-
-  try {
-    for await (const line of rl) {
-      const trimmed = line.trim();
-      if (!trimmed) continue;
-      try {
-        const obj = JSON.parse(trimmed);
-        if (typeof obj !== "object" || obj === null) continue;
-        const rl_line = obj as RolloutLine;
-        collected.push(rl_line);
-        i++;
-        if (predicate(rl_line, i) || i >= maxLines) {
-          break;
-        }
-      } catch {
-        continue;
-      }
-    }
-  } finally {
-    rl.close();
-    destroyStream(stream);
+  for await (const line of typeof source === "string" ? readRolloutLines(source) : source) {
+    collected.push(line);
+    if (predicate(line, collected.length) || collected.length >= maxLines) break;
   }
-
   return collected;
 }
 
-/**
- * 创建 zstd 解压流。
- * fzstd 的 Decompress 通过 ondata 回调输出解压数据，final=true 表示结束。
- */
-function createZstdDecompressStream(filePath: string): NodeJS.ReadableStream {
+function createZstdDecompressStream(filePath: string): Readable {
   const decoder = new Decompress();
   const out = new Transform({
     transform(chunk, _encoding, callback) {
@@ -153,7 +85,6 @@ function createZstdDecompressStream(filePath: string): NodeJS.ReadableStream {
     },
   });
   decoder.ondata = (data: Uint8Array) => { out.push(Buffer.from(data)); };
-  // pipeline propagates early close/errors to the archive's input stream.
   pipeline(createReadStream(filePath, { highWaterMark: 16 * 1024 }), out, () => {});
   return out;
 }

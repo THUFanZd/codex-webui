@@ -184,3 +184,71 @@ test("compressed head reads close their source stream and malformed archives do 
   fs.writeFileSync(path.join(home, "sessions", "rollout-2026-11-03T12-00-00-" + randomUUID() + ".jsonl.zst"), Buffer.from("invalid archive"));
   assert.equal((await listSessions({ limit: 10 })).length, 1);
 });
+
+test("a reverted thread keeps one named sidebar entry and replays only its retained history", async () => {
+  const home = fixture(), id = randomUUID(), middleId = randomUUID(), latestId = randomUUID();
+  const oldHome = process.env.CODEX_HOME;
+  process.env.CODEX_HOME = home;
+  const lines = (records) => records.map((r) => JSON.stringify(r) + "\r\n").join("");
+  const header = (base) => {
+    const record = meta(id);
+    return { ...record, payload: { ...record.payload, history_mode: "paginated", history_base: base } };
+  };
+  const anchor = (rolloutId, prefix, ordinal) => ({
+    thread_id: rolloutId, end_ordinal_exclusive: ordinal, end_byte_offset: Buffer.byteLength(prefix),
+  });
+  const segment = (date, rolloutId, contents, options = {}) => {
+    const folder = path.join(home, options.archived ? "archived_sessions" : "sessions");
+    fs.mkdirSync(folder, { recursive: true });
+    const key = id + (id === rolloutId ? "" : "_" + rolloutId);
+    const file = path.join(folder, "rollout-2026-11-03T12-00-" + date + "-" + key + ".jsonl" +
+      (options.compress ? ".zst" : ""));
+    fs.writeFileSync(file, options.compress ? options.compress(Buffer.from(contents)) : contents);
+    return file;
+  };
+  const turn = (n, question, answer) => [
+    { ...event("task_started", { turn_id: "turn-" + n }), ordinal: n },
+    { ...prompt(question), ordinal: n + 1 },
+    { ...event("agent_message", { message: answer }), ordinal: n + 2 },
+    { ...event("task_complete", { turn_id: "turn-" + n }), ordinal: n + 3 },
+  ];
+  try {
+    const zlib = require("node:zlib");
+    const first = lines([header(), ...turn(1, "最初的问题", "第一条回答")]);
+    const oldFile = segment("00", id, first + lines(turn(5, "第一次回退的问题", "删掉这条回复")), {
+      archived: true, compress: zlib.zstdCompressSync,
+    });
+    fs.utimesSync(oldFile, new Date(), new Date(Date.now() + 60_000));
+    const middle = lines([header(anchor(id, first, 5)), ...turn(6, "保留的追问", "第二条回答")]);
+    segment("01", middleId, middle + lines(turn(10, "第二次回退的问题", "也删掉这条回复")));
+    const latest = lines([header(anchor(middleId, middle, 10)), ...turn(11, "最新的问题", "最新回答")]);
+    const currentFile = segment("02", latestId, latest);
+    fs.writeFileSync(path.join(home, "session_index.jsonl"), lines([{ id, thread_name: "Codex App 中的标题" }]));
+
+    const sqlite = process.getBuiltinModule?.("node:sqlite");
+    if (sqlite) {
+      // The DB pointer wins over a replacement file created before a failed publication.
+      segment("03", randomUUID(), lines([header(), ...turn(15, "孤立的文件", "不能被选中")]));
+      const db = new sqlite.DatabaseSync(path.join(home, "state_5.sqlite"));
+      try {
+        db.exec("CREATE TABLE threads (id TEXT PRIMARY KEY, rollout_path TEXT, title TEXT)");
+        db.prepare("INSERT INTO threads VALUES (?, ?, ?)").run(id, currentFile, "早期的数据库标题");
+      } finally { db.close(); }
+    }
+
+    const { readRolloutCatalog } = require("../lib/rollout/catalog.ts");
+    const { readSessionHistory } = require("../lib/rollout/history.ts");
+    const catalog = readRolloutCatalog();
+    const items = await listSessions({}, catalog);
+    assert.deepEqual(items.map((item) => [item.id, item.preview, item.path]), [[id, "Codex App 中的标题", currentFile]]);
+    const events = [];
+    for await (const entry of replayRollout(readSessionHistory(catalog, catalog.byThreadId.get(id)))) events.push(entry);
+    assert.deepEqual(events.filter((entry) => entry.type === "session.meta").map((entry) => entry.meta.id), [id]);
+    assert.deepEqual(events.filter((entry) => entry.type === "item.completed").map((entry) => entry.item.text), [
+      "最初的问题", "第一条回答", "保留的追问", "第二条回答", "最新的问题", "最新回答",
+    ]);
+  } finally {
+    if (oldHome === undefined) delete process.env.CODEX_HOME;
+    else process.env.CODEX_HOME = oldHome;
+  }
+});

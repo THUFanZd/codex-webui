@@ -164,8 +164,8 @@ On Windows, `GET /api/sessions/:id/writer-status` and `POST /api/exec` probe the
 
 ### Replay (`/api/sessions/:id/events`)
 
-1. `lib/rollout/paths.ts` resolves the rollout file under `~/.codex/sessions/YYYY/MM/DD/rollout-<ts>-<uuid>.jsonl` or `~/.codex/archived_sessions/` (`.jsonl.zst` for >7 days). `findRolloutFile` searches both roots, preferring plain `.jsonl`.
-2. `lib/rollout/reader.ts` transparently reads `.jsonl` (createReadStream + readline) or `.jsonl.zst` (fzstd `Decompress` streaming → readline).
+1. `lib/rollout/catalog.ts` scans `sessions` and `archived_sessions`, parsing `rollout-<time>-<thread-id>[_<rollout-id>].jsonl[.zst]`. It groups by thread ID and indexes physical rollouts separately. On Node with built-in SQLite it prefers Codex’s read-only `threads.rollout_path` pointer. Otherwise it selects the newest rollout by the filename timestamp.
+2. `lib/rollout/history.ts` follows `session_meta.history_base` through physical rollout IDs and streams the selected history oldest first. `lib/rollout/reader.ts` applies each saved byte cutoff to the decoded JSONL stream, including for compressed segments. The resulting stream emits only the current session header and omits superseded tails. Usage replay uses the same retained history.
 3. `lib/rollout/replay.ts` maps rollout lines to the same SSE events as live:
    - Deduplicates `event_msg/agent_message` vs `response_item/message`.
    - Canonicalizes Codex Desktop file wrappers before deduplication, retaining the explicit request plus attachment metadata while dropping `<image>` and ambient-browser markup. This ensures the `response_item` copy with image data wins over the duplicate `event_msg` copy.
@@ -175,7 +175,7 @@ On Windows, `GET /api/sessions/:id/writer-status` and `POST /api/exec` probe the
 
 ### Session listing (`/api/sessions`)
 
-`lib/rollout/list.ts` walks both root directories (cap 10000 files), reads the first line for `session_meta`, extracts the first non-system-injected user message as a preview, joins `session_index.jsonl` for `thread_name`, filters out subagent-generated sessions (source contains `{"subagent":...}`), supports `cwd`/`q` filters, default limit 200.
+`lib/rollout/list.ts` returns one entry per logical thread. It looks up `thread_name` in `session_index.jsonl` using the thread ID, then falls back to the state database title or the first non-system-injected prompt in the retained history. It filters out subagent sessions and applies `cwd` and `q` filters before the limit.
 
 `components/sessions/SessionList.tsx` groups items by normalized cwd. Clicking a project header synchronizes that project's cwd; if the active session belongs to the project, its per-session preference is corrected in place, otherwise the old stream/session is cleared and the project cwd becomes the new-session default. Clicking a history item writes its `ThreadItem.cwd` to that session's preference before replay starts.
 

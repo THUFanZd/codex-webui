@@ -3,25 +3,19 @@
  *
  * 递归扫描 ~/.codex/sessions/ 与 archived_sessions/，对每个 rollout 文件：
  * - 读取首行 session_meta 提取元数据
- * - 读取前 N 行找首条用户消息作 preview
+ * - 优先读取 Codex 的会话标题，无标题时才使用保留历史中的首个问题
  * - 结合文件名时间戳与 mtime 组装 ThreadItem
  *
  * 按修改时间排序，按需读取并缓存元数据和预览；支持 cwd 与关键词过滤。
  */
 
-import { readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import type { ThreadItem, SessionMeta } from "@/types/api";
-import {
-  sessionsRoot,
-  archivedSessionsRoot,
-  isRolloutFile,
-  isCompressed,
-  parseSessionIdFromFilename,
-  parseTimestampFromFilename,
-} from "./paths";
-import { readFirstLine, readLinesUntil } from "./reader";
-import type { RolloutLine } from "./types";
+import { readRolloutCatalog, type RolloutCatalog, type RolloutFile } from "./catalog";
+import { readSessionHistory, type HistoryMeta } from "./history";
+import { isCompressed } from "./paths";
+import { readFirstLine, readLinesUntil, type RolloutSource } from "./reader";
+import type { RolloutLine, SessionMetaLine } from "./types";
 import { loadSessionIndex } from "./session-index";
 
 export interface ListOptions {
@@ -33,25 +27,20 @@ export interface ListOptions {
   limit?: number;
 }
 
-interface RolloutFile {
-  path: string;
-  id: string;
-  mtimeMs: number;
-  size: number;
-}
 interface CachedHead {
-  meta: SessionMeta;
+  header: SessionMetaLine;
   preview?: Promise<string | null>;
 }
 const headCache = new Map<string, { stamp: string; value: Promise<CachedHead | null> }>();
 
 /** Sort file metadata first; open only as many matching sessions as requested. */
-export async function listSessions(opts: ListOptions = {}): Promise<ThreadItem[]> {
+export async function listSessions(
+  opts: ListOptions = {},
+  catalog: RolloutCatalog = readRolloutCatalog(),
+): Promise<ThreadItem[]> {
   const limit = Number.isFinite(opts.limit) ? Math.max(0, Math.min(10000, Math.floor(opts.limit!))) : 200;
   if (!limit) return [];
-  const files = new Map<string, RolloutFile>();
-  for (const root of [sessionsRoot(), archivedSessionsRoot()]) walkDir(root, files);
-  const candidates = [...files.values()].sort((a, b) => b.mtimeMs - a.mtimeMs || a.path.localeCompare(b.path));
+  const candidates = [...catalog.byThreadId.values()].sort((a, b) => b.mtimeMs - a.mtimeMs || a.path.localeCompare(b.path));
   const present = new Set(candidates.map((file) => file.path));
   for (const key of headCache.keys()) if (!present.has(key)) headCache.delete(key);
   const index = await loadSessionIndex();
@@ -59,57 +48,46 @@ export async function listSessions(opts: ListOptions = {}): Promise<ThreadItem[]
   // A small batch shares filesystem latency without opening every archive.
   for (let offset = 0; offset < candidates.length && items.length < limit; offset += 8) {
     const batch = await Promise.all(candidates.slice(offset, offset + 8)
-      .map((file) => buildThreadItem(file, index, opts)));
+      .map((file) => buildThreadItem(file, index, opts, catalog)));
     items.push(...batch.filter((item): item is ThreadItem => item !== null));
   }
   return items.slice(0, limit);
-}
-
-function walkDir(dir: string, files: Map<string, RolloutFile>): void {
-  let entries;
-  try { entries = readdirSync(dir, { withFileTypes: true }); } catch { return; }
-  for (const entry of entries) {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) { walkDir(full, files); continue; }
-    if (!entry.isFile() || !isRolloutFile(entry.name)) continue;
-    const id = parseSessionIdFromFilename(entry.name);
-    if (!id) continue;
-    const existing = files.get(id);
-    if (existing && (!isCompressed(existing.path) || isCompressed(full))) continue;
-    try {
-      const stat = statSync(full);
-      files.set(id, { path: full, id, mtimeMs: stat.mtimeMs, size: stat.size });
-    } catch { /* file may have moved during the scan */ }
-  }
 }
 
 async function buildThreadItem(
   file: RolloutFile,
   index: Map<string, string>,
   opts: ListOptions,
+  catalog: RolloutCatalog,
 ): Promise<ThreadItem | null> {
   const stamp = file.mtimeMs + ":" + file.size;
   let cached = headCache.get(file.path);
   if (!cached || cached.stamp !== stamp) {
     const value = readFirstLine(file.path).then((line): CachedHead | null =>
-      line?.type === "session_meta" ? { meta: line.payload as SessionMeta } : null).catch(() => null);
+      line?.type === "session_meta" && line.payload ? { header: line as SessionMetaLine } : null).catch(() => null);
     cached = { stamp, value };
     headCache.set(file.path, cached);
   }
   const head = await cached.value;
-  if (!head || isSubagentSource(head.meta.source)) return null;
-  const meta = head.meta;
+  if (!head || isSubagentSource(head.header.payload.source)) return null;
+  const meta = head.header.payload as HistoryMeta;
   const cwd = meta.cwd || "";
   if (opts.cwd && cwd.toLowerCase() !== path.resolve(opts.cwd).toLowerCase()) return null;
-  const indexedTitle = index.get(file.id);
-  if (!indexedTitle) head.preview ??= extractPreview(file.path).catch(() => null);
-  const preview = indexedTitle ?? (await head.preview) ?? "(empty session)";
+  let preview = index.get(file.threadId) ?? catalog.titles.get(file.threadId);
+  if (!preview) {
+    if (meta.history_base != null) {
+      preview = await extractPreview(readSessionHistory(catalog, file, head.header)).catch(() => null) ?? "(empty session)";
+    } else {
+      head.preview ??= extractPreview(file.path).catch(() => null);
+      preview = (await head.preview) ?? "(empty session)";
+    }
+  }
   const q = opts.q?.toLowerCase();
   if (q && !preview.toLowerCase().includes(q) && !cwd.toLowerCase().includes(q)) return null;
   const updatedAt = new Date(file.mtimeMs).toISOString();
   return {
-    id: file.id, preview, cwd,
-    createdAt: meta.timestamp || parseTimestampFromFilename(path.basename(file.path)) || updatedAt,
+    id: file.threadId, preview, cwd,
+    createdAt: meta.timestamp || file.timestamp.replace(/(\d{2})-(\d{2})-(\d{2})$/, "$1:$2:$3") || updatedAt,
     updatedAt,
     source: typeof meta.source === "string" ? meta.source : undefined,
     cliVersion: meta.cli_version,
@@ -188,9 +166,9 @@ function extractTitleFromInjection(text: string): string | null {
 }
 
 /** 提取首条真实用户消息作为预览文本（跳过 AGENTS.md / recommended_plugins 等系统注入） */
-async function extractPreview(filePath: string): Promise<string | null> {
+async function extractPreview(source: RolloutSource): Promise<string | null> {
   // Stop at the first real prompt instead of decoding another 150 lines.
-  const lines = await readLinesUntil(filePath, (line) => {
+  const lines = await readLinesUntil(source, (line) => {
     const p = line.payload as { type?: string; role?: string; message?: string; text?: string; content?: Array<{ text?: string }> };
     const text = line.type === "event_msg" && p.type === "user_message"
       ? p.message || p.text || ""
@@ -251,8 +229,7 @@ export async function getSessionMeta(sessionId: string): Promise<{
   meta: SessionMeta;
   path: string;
 } | null> {
-  const { findRolloutFile } = await import("./paths");
-  const filePath = findRolloutFile(sessionId);
+  const filePath = readRolloutCatalog().byThreadId.get(sessionId)?.path;
   if (!filePath) return null;
 
   const firstLine = await readFirstLine(filePath);

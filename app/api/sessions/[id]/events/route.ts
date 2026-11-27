@@ -3,7 +3,8 @@
 import { NextRequest } from "next/server";
 import type { SseEvent } from "@/types/api";
 import { createSseResponse } from "@/lib/server/sse";
-import { findRolloutFile } from "@/lib/rollout/paths";
+import { readRolloutCatalog } from "@/lib/rollout/catalog";
+import { readSessionHistory } from "@/lib/rollout/history";
 import { replayRollout } from "@/lib/rollout/replay";
 
 export const runtime = "nodejs";
@@ -15,14 +16,15 @@ export async function GET(
 ): Promise<Response> {
   const { id } = await params;
 
-  const filePath = findRolloutFile(id);
-  if (!filePath) {
+  const catalog = readRolloutCatalog();
+  const file = catalog.byThreadId.get(id);
+  if (!file) {
     return Response.json({ error: "session not found" }, { status: 404 });
   }
 
   return createSseResponse(async (emit) => {
     try {
-      for await (const event of replayRollout(filePath, request.signal)) {
+      for await (const event of replayRollout(readSessionHistory(catalog, file), request.signal)) {
         if (request.signal.aborted) break;
         emit(event as SseEvent);
       }

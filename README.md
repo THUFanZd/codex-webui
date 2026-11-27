@@ -109,7 +109,7 @@ The display-only **Tree** mode still organizes messages within one chat. Topic f
 ### Follow the work
 
 - **Live activity** streams answers, commands, file changes, tool calls, and plans. Expand a process summary to inspect the steps or open a file change to view and copy its diff.
-- **History** lets you browse, replay, and resume Codex sessions, including compressed `.jsonl.zst` archives. Use the message rail to jump to a turn.
+- **History** shows each Codex session once with its Codex title. Opening a reverted session replays the history Codex retained, including any compressed `.jsonl.zst` segments. Use the message rail to jump to a turn.
 - **Controls** include model, reasoning effort, collaboration mode, sandbox, approval policy, and working directory. Type `/` for commands or `@` for skills. In **Plan** mode, answer structured questions in the timeline.
 - **Reading** supports Markdown, syntax highlighting, LaTeX, and image previews. The interface offers light, dark, and system themes plus English and Simplified Chinese. On narrow screens, open the sidebar from the top-left button and expand **Settings** below the composer.
 - **Shared sessions** can be viewed while another Codex client has them open. On Windows the Web UI detects the active writer and pauses sending until the session is available. A blocked question stays in the composer or draft list.

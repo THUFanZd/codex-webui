@@ -21,7 +21,7 @@ import { mapFileChanges } from "@/lib/codex/file-change";
  */
 
 import type { ResponseItem, Usage, AgentMessageItem, UserMessageItem, ReasoningItem, SessionMeta, CommandExecutionItem } from "@/types/api";
-import { readRolloutLines } from "./reader";
+import { readRolloutLines, type RolloutSource } from "./reader";
 import type { RolloutLine, ReplayEvent, EventMsgLine, ResponseItemLine } from "./types";
 import { extractReasoningSummaryText } from "@/lib/utils/format";
 import {
@@ -37,11 +37,11 @@ import {
 
 /**
  * 回放 rollout 文件为事件流。
- * @param filePath rollout 文件绝对路径
+ * @param source 单个记录文件或已按回退边界重建的记录流
  * @param signal AbortSignal，abort 时停止读取
  */
 export async function* replayRollout(
-  filePath: string,
+  source: RolloutSource,
   signal?: AbortSignal,
 ): AsyncIterable<ReplayEvent> {
   // 缓存当前 turn 的 usage（token_count 先于 task_complete 到达）
@@ -74,7 +74,7 @@ export async function* replayRollout(
   // Legacy records lack structured completion events; defer their command fallback
   // until the next message so a matching completion can supply output and status.
   const pendingCommands: ReplayEvent[] = [];
-  for await (const line of readRolloutLines(filePath)) {
+  for await (const line of typeof source === "string" ? readRolloutLines(source) : source) {
     if (signal?.aborted) return;
 
     const payload = line.payload as Record<string, unknown>;
