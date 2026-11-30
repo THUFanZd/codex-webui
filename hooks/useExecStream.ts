@@ -8,7 +8,7 @@
  */
 
 import { useCallback, useState } from "react";
-import type { ExecRequest } from "@/types/api";
+import type { BlockedSessionStatus, ExecRequest } from "@/types/api";
 import { useActiveSession } from "@/stores/active-session";
 import { consumeSseStream } from "./sse-client";
 import {
@@ -29,7 +29,12 @@ function pendingUserMessageId(): string {
 
 interface ExecCallbacks {
   onTurnStarted?: () => void;
-  onWriterBusy?: () => void;
+  onSessionBlocked?: (status: BlockedSessionStatus) => void;
+}
+
+function blockedSessionStatus(code: unknown): BlockedSessionStatus | undefined {
+  if (code === "session_writer_busy") return "busy";
+  if (code === "session_archived") return "archived";
 }
 
 export function useExecStream() {
@@ -43,7 +48,7 @@ export function useExecStream() {
       claimActiveStream(controller);
       let streamedSessionId = req.resumeSessionId;
       let turnStarted = false;
-      let writerBusy = false;
+      let blocked: BlockedSessionStatus | undefined;
       const pendingId = pendingUserMessageId();
 
       // 新会话从空状态开始；续接会话保留已回放的历史时间线。
@@ -68,10 +73,8 @@ export function useExecStream() {
 
         if (!response.ok) {
           const err = await response.json().catch(() => ({ error: "request failed" }));
-          if (err.code === "session_writer_busy") {
-            writerBusy = true;
-            return;
-          }
+          blocked = blockedSessionStatus(err.code);
+          if (blocked) return;
           dispatchEvent({
             type: "error",
             message: err.error || `HTTP ${response.status}`,
@@ -83,9 +86,9 @@ export function useExecStream() {
           response,
           (event) => {
             if (!isActiveStream(controller) || controller.signal.aborted) return;
-            if (event.type === "error" && event.code === "session_writer_busy" && !turnStarted) {
-              writerBusy = true;
-              return;
+            if (event.type === "error" && !turnStarted) {
+              blocked = blockedSessionStatus(event.code);
+              if (blocked) return;
             }
             if (event.type === "turn.started" && !turnStarted) {
               turnStarted = true;
@@ -106,7 +109,7 @@ export function useExecStream() {
         );
 
         // exec 的公开 JSON 流不含底层 token_count；结束后从 rollout 补齐权威快照。
-        if (streamedSessionId && !writerBusy && !controller.signal.aborted) {
+        if (streamedSessionId && !blocked && !controller.signal.aborted) {
           try {
             const snapshot = await fetchUsageSnapshot(streamedSessionId, controller.signal);
             dispatchEvent({ type: "usage.updated", snapshot });
@@ -128,9 +131,9 @@ export function useExecStream() {
           dispatch({
             type: "DISCARD_PENDING_SEND",
             id: pendingId,
-            restore: writerBusy ? { status, isReplay, error: previousError } : undefined,
+            restore: blocked ? { status, isReplay, error: previousError } : undefined,
           });
-          if (writerBusy) callbacks?.onWriterBusy?.();
+          if (blocked) callbacks?.onSessionBlocked?.(blocked);
         }
         setIsRunning(false);
         releaseActiveStream(controller);

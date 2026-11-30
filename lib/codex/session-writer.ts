@@ -1,5 +1,6 @@
 import { open } from "node:fs/promises";
 import path from "node:path";
+import { isSessionArchived } from "@/lib/rollout/catalog";
 import { codexHome } from "@/lib/rollout/paths";
 import type { SessionWriterStatus } from "@/types/api";
 
@@ -9,8 +10,14 @@ export function isSessionWriterConflict(error: unknown): boolean {
   return error instanceof Error && /\balready has an active writer\b/i.test(error.message);
 }
 
+export function isArchivedSessionError(error: unknown): boolean {
+  return error instanceof Error && /\b(?:session|thread) [\da-f-]+ is archived\b/i.test(error.message);
+}
+
 export async function sessionWriterStatus(id: string): Promise<SessionWriterStatus> {
-  if (process.platform !== "win32" || !threadIdPattern.test(id)) return "unknown";
+  if (!threadIdPattern.test(id)) return "unknown";
+  if (isSessionArchived(id.toLowerCase())) return "archived";
+  if (process.platform !== "win32") return "unknown";
 
   // Windows enforces the byte-range lock even against a read on an empty file.
   // Reading detects the actual lock without creating or acquiring one. POSIX
