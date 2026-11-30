@@ -14,6 +14,7 @@
   <a href="#quick-start">Quick start</a> &nbsp;·&nbsp;
   <a href="#local-demo">Local demo</a> &nbsp;·&nbsp;
   <a href="./DEVELOPMENT.md">Development</a> &nbsp;·&nbsp;
+  <a href="./ROADMAP.md">Roadmap (中文)</a> &nbsp;·&nbsp;
   <a href="./README.zh-CN.md">简体中文</a>
 </p>
 
