@@ -252,3 +252,23 @@ test("a reverted thread keeps one named sidebar entry and replays only its retai
     else process.env.CODEX_HOME = oldHome;
   }
 });
+
+test("sending is blocked while the current rollout is archived and restored after unarchiving", async () => {
+  const { sessionWriterStatus } = require("../lib/codex/session-writer.ts");
+  const home = fixture(), id = randomUUID();
+  const original = process.env.CODEX_HOME;
+  process.env.CODEX_HOME = home;
+  try {
+    const active = writeSession(home, id, [meta(id), prompt("A question")]);
+    const archiveDir = path.join(home, "archived_sessions");
+    fs.mkdirSync(archiveDir);
+    const archived = path.join(archiveDir, path.basename(active));
+    fs.renameSync(active, archived);
+    assert.equal(await sessionWriterStatus(id), "archived");
+    fs.renameSync(archived, active);
+    assert.equal(await sessionWriterStatus(id), process.platform === "win32" ? "available" : "unknown");
+  } finally {
+    if (original === undefined) delete process.env.CODEX_HOME;
+    else process.env.CODEX_HOME = original;
+  }
+});

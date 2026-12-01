@@ -333,11 +333,12 @@ export interface TurnFailedEvent {
   message?: string;
 }
 
-export type SessionWriterStatus = "available" | "busy" | "unknown";
+export type BlockedSessionStatus = "busy" | "archived";
+export type SessionWriterStatus = "available" | "unknown" | BlockedSessionStatus;
 
 export interface ErrorEvent {
   type: "error";
-  code?: "session_writer_busy";
+  code?: "session_writer_busy" | "session_archived";
   message: string;
   /** 附加 stderr（服务端封装） */
   stderr?: string;

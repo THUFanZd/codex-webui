@@ -57,16 +57,16 @@ function readStateRows(ids: string[]): StateRow[] {
   }
 }
 
-function scan(dir: string, files: Map<string, RolloutFile>): void {
+function scan(dir: string, files: Map<string, RolloutFile>, threadId?: string): void {
   let entries;
   try { entries = readdirSync(dir, { withFileTypes: true }); } catch { return; }
   for (const entry of entries) {
     const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) { scan(full, files); continue; }
+    if (entry.isDirectory()) { scan(full, files, threadId); continue; }
     if (!entry.isFile()) continue;
 
     const parsed = parseRolloutFilename(entry.name);
-    if (!parsed) continue;
+    if (!parsed || (threadId && parsed.threadId !== threadId)) continue;
     const existing = files.get(parsed.rolloutId);
     // Plain and compressed copies represent the same physical rollout ID.
     if (existing && (!isCompressed(existing.path) || isCompressed(full))) continue;
@@ -77,10 +77,10 @@ function scan(dir: string, files: Map<string, RolloutFile>): void {
   }
 }
 
-export function readRolloutCatalog(): RolloutCatalog {
+export function readRolloutCatalog(threadId?: string): RolloutCatalog {
   const byRolloutId = new Map<string, RolloutFile>();
-  scan(sessionsRoot(), byRolloutId);
-  scan(archivedSessionsRoot(), byRolloutId);
+  scan(sessionsRoot(), byRolloutId, threadId);
+  scan(archivedSessionsRoot(), byRolloutId, threadId);
 
   const byThreadId = new Map<string, RolloutFile>();
   for (const file of byRolloutId.values()) {
@@ -101,4 +101,14 @@ export function readRolloutCatalog(): RolloutCatalog {
     if (row.title?.trim()) titles.set(threadId, row.title);
   }
   return { byRolloutId, byThreadId, titles };
+}
+
+export function isSessionArchived(threadId: string): boolean {
+  // Most sessions are active. Only resolve the canonical rollout when an
+  // archive exists, so the composer can poll without indexing every session.
+  const archives = new Map<string, RolloutFile>();
+  scan(archivedSessionsRoot(), archives, threadId);
+  if (!archives.size) return false;
+  const file = readRolloutCatalog(threadId).byThreadId.get(threadId);
+  return !!file && archives.get(file.rolloutId)?.path === file.path;
 }

@@ -6,7 +6,7 @@ import type { ExecRequest, Usage } from "@/types/api";
 import { createSseResponse } from "@/lib/server/sse";
 import { validateExecRequest } from "@/lib/codex/args";
 import { AppServerConnection } from "@/lib/codex/app-server";
-import { isSessionWriterConflict, sessionWriterStatus } from "@/lib/codex/session-writer";
+import { isArchivedSessionError, isSessionWriterConflict, sessionWriterStatus } from "@/lib/codex/session-writer";
 import {
   mapAppServerItem,
   mapTokenUsage,
@@ -40,7 +40,14 @@ export async function POST(request: NextRequest): Promise<Response> {
   const validationError = validateExecRequest(body);
   if (validationError) return Response.json({ error: validationError }, { status: 400 });
   const req = body as ExecRequest;
-  if (req.resumeSessionId && await sessionWriterStatus(req.resumeSessionId) === "busy") {
+  const writerStatus = req.resumeSessionId ? await sessionWriterStatus(req.resumeSessionId) : null;
+  if (writerStatus === "archived") {
+    return Response.json(
+      { error: "Unarchive this session before sending a message", code: "session_archived" },
+      { status: 409 },
+    );
+  }
+  if (writerStatus === "busy") {
     return Response.json(
       { error: "This session already has an active writer", code: "session_writer_busy" },
       { status: 409 },
@@ -155,7 +162,10 @@ export async function POST(request: NextRequest): Promise<Response> {
     } catch (error) {
       emit({
         type: "error",
-        code: req.resumeSessionId && isSessionWriterConflict(error) ? "session_writer_busy" : undefined,
+        code: req.resumeSessionId
+          ? isArchivedSessionError(error) ? "session_archived"
+            : isSessionWriterConflict(error) ? "session_writer_busy" : undefined
+          : undefined,
         message: formatError(error, "app-server stream failed"),
         stderr: connection.stderr().trim().slice(-2000) || undefined,
       });

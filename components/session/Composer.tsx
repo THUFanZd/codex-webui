@@ -77,9 +77,9 @@ export function Composer() {
     refreshInterval: running ? 0 : 2500,
     revalidateOnFocus: !running,
   });
-  const writerBusy = writerStatus === "busy";
-  const showWriterConflict = !running && (writerBusy ||
-    !!resumeId && conflictSessionId === resumeId && writerStatus !== "available");
+  const writeBlocked = writerStatus === "archived" || writerStatus === "busy"
+    ? writerStatus
+    : resumeId && conflictSessionId === resumeId && writerStatus !== "available" ? "busy" : null;
 
   useEffect(() => {
     if (writerStatusKey && !running) void updateWriterStatus();
@@ -203,7 +203,7 @@ export function Composer() {
   );
 
   const execute = (text: string, draft?: QuestionDraft) => {
-    if (running || writerBusy || disabled || !prefs?.cwd || !layout.ready) return;
+    if (running || writeBlocked || disabled || !prefs?.cwd || !layout.ready) return;
     const group = layout.doc.groups.find((entry) => entry.id === (draft?.groupId ?? layout.doc.activeGroupId));
     const parentId = draft ? draft.parentId : layout.doc.replyToId;
     const parentKey = group?.nodes.find((node) => node.id === parentId)?.turnId ?? group?.anchorTurnId;
@@ -229,9 +229,9 @@ export function Composer() {
         setWaitingDraftId(null);
         if (!draft) setValue((current) => current === sentValue ? "" : current);
       },
-      onWriterBusy: () => {
-        setConflictSessionId(resumeId);
-        void updateWriterStatus("busy", { revalidate: false });
+      onSessionBlocked: (status) => {
+        if (status === "busy") setConflictSessionId(resumeId);
+        void updateWriterStatus(status, { revalidate: false });
       },
     }).finally(() => setWaitingDraftId(null));
   };
@@ -359,9 +359,14 @@ export function Composer() {
             <X className="ml-1 inline h-3 w-3" />
           </button>}
         </div>
-        {showWriterConflict && (
+        {!running && writeBlocked && (
           <p role="status" className="mb-2 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--surface-2))] px-3 py-2 text-sm text-foreground">
-            {t("composer.writerConflict")}
+            {t(writeBlocked === "archived" ? "composer.archived" : "composer.writerConflict")}
+          </p>
+        )}
+        {state.status === "failed" && state.error && (
+          <p role="alert" className="mb-2 break-words rounded-lg border border-[hsl(var(--danger)/0.35)] px-3 py-2 text-sm text-[hsl(var(--danger))]">
+            {state.error}
           </p>
         )}
         {layout.doc.drafts.length > 0 && <div className="mb-3 rounded-lg border border-[hsl(var(--primary)/0.18)] bg-[hsl(var(--primary)/0.025)] p-3" aria-label={t("org.drafts")}>
@@ -370,7 +375,7 @@ export function Composer() {
             {layout.doc.drafts.map((draft) => <div key={draft.id} className="draft-row flex items-center gap-2 pl-2.5">
               <textarea aria-label={t("org.draftText")} rows={1} value={draft.text} readOnly={waitingDraftId === draft.id} onChange={(event) => layout.editDraft(draft.id, event.target.value)}
                 className="min-w-0 flex-1 resize-y rounded-md border border-[hsl(var(--overlay)/0.08)] bg-[hsl(var(--surface))] px-2.5 py-1.5 text-sm leading-relaxed focus-ring" />
-              <button type="button" onClick={() => execute(draft.text.trim(), draft)} disabled={running || writerBusy || disabled || !draft.text.trim()}
+              <button type="button" onClick={() => execute(draft.text.trim(), draft)} disabled={running || !!writeBlocked || disabled || !draft.text.trim()}
                 className="rounded-md bg-[hsl(var(--primary)/0.1)] px-2.5 py-1.5 text-xs text-[hsl(var(--primary))] disabled:opacity-40 focus-ring">{t("org.send")}</button>
               <button type="button" aria-label={t("org.removeDraft")} disabled={waitingDraftId === draft.id} onClick={() => layout.removeDraft(draft.id)}
                 className="rounded-md p-1 text-[hsl(var(--muted-foreground))] focus-ring"><X className="h-3.5 w-3.5" /></button>
@@ -439,7 +444,7 @@ export function Composer() {
             {(!running || layout.doc.mode === "tree") && (
               <button
                 onClick={send}
-                disabled={!value.trim() || disabled || !layout.ready || (writerBusy && layout.doc.mode !== "tree")}
+                disabled={!value.trim() || disabled || !layout.ready || (!!writeBlocked && layout.doc.mode !== "tree")}
                 className={"composer-submit inline-flex shrink-0 items-center justify-center rounded-lg bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))] hover:bg-[hsl(var(--primary)/0.88)] disabled:opacity-30 disabled:cursor-not-allowed focus-ring " + (layout.doc.mode === "tree" ? "h-8 gap-1 px-2.5 text-xs font-medium" : "h-8 w-8")}
                 title={layout.doc.mode === "tree" ? t("org.add") : "Send (Enter)"}
                 aria-label={layout.doc.mode === "tree" ? t("org.add") : "Send (Enter)"}

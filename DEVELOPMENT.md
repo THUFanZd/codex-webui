@@ -160,7 +160,7 @@ The Composer's outer surface intentionally uses `px-4 py-[6px]`: it keeps the in
 
 When a replay stream ends normally, `useReplayStream.ts` dispatches `FINISH_REPLAY`. It converts any unmatched historical running turn to completed, so incomplete rollout traces cannot leave a stale `RUNNING` divider in a finished conversation. Only this successful replay path finalizes turns; live execution remains controlled by its own stream events.
 
-On Windows, `GET /api/sessions/:id/writer-status` and `POST /api/exec` probe the existing Codex writer lock with a read-only byte read. The composer polls while idle. An actual Codex resume conflict also maps to `session_writer_busy` on every platform, including when a writer takes the lock after the preflight. The client discards its pending echo and leaves a resumed prompt or tree draft in place until `turn.started`.
+`GET /api/sessions/:id/writer-status` and `POST /api/exec` check for an archived rollout. On Windows they also probe the existing Codex writer lock with a read-only byte read. The composer polls until the session can be written to. A resume rejection after preflight maps to `session_archived` or `session_writer_busy` on every platform. The client discards its pending echo and keeps the prompt or tree draft when it cannot start the turn. Other errors appear above the input.
 
 ### Replay (`/api/sessions/:id/events`)
 

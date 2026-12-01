@@ -114,6 +114,7 @@ The display-only **Tree** mode still organizes messages within one chat. Topic f
 - **Controls** include model, reasoning effort, collaboration mode, sandbox, approval policy, and working directory. Type `/` for commands or `@` for skills. In **Plan** mode, answer structured questions in the timeline.
 - **Reading** supports Markdown, syntax highlighting, LaTeX, and image previews. The interface offers light, dark, and system themes plus English and Simplified Chinese. On narrow screens, open the sidebar from the top-left button and expand **Settings** below the composer.
 - **Shared sessions** can be viewed while another Codex client has them open. On Windows the Web UI detects the active writer and pauses sending until the session is available. A blocked question stays in the composer or draft list.
+- **Archived sessions** stay readable. Unarchive the session in Codex to send messages again. The composer keeps drafts and displays the reason if a send fails.
 - **Memory sources** appear in a collapsed **Sources** section beneath Codex replies that cite them. The copy button copies the reply body.
 
 ### Companion settings
