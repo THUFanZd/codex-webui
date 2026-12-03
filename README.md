@@ -103,7 +103,7 @@ Use the chevron beside a branch question to expand or collapse it. Drag across t
 
 ### Conversation graph
 
-The workspace has a pixel-grain canvas, moss-green branches, and copper merge links. The graph toolbar combines view switching and zoom. The reading panel keeps its actions below the transcript, and the composer and settings share a bottom dock. The active route pulses while Codex works and respects the system’s reduced-motion setting.
+The workspace has a pixel-grain canvas, moss-green branches, and copper merge links. The graph toolbar combines view switching and zoom. The reading panel separates the question and merge sources from the reply, with copy beside the reply header. Its actions stay below the transcript, and the composer and settings share a bottom dock. The active route pulses while Codex works and respects the system’s reduced-motion setting.
 
 Open a chat to see its graph. Ordinary turns form a line, while tree-mode questions and topic forks split from their source question. Select a node to read the turn or choose **Open in chat** to find it in the timeline.
 

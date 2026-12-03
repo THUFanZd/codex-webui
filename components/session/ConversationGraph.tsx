@@ -18,6 +18,7 @@ import {
 } from "@/lib/session/conversation-graph";
 import { isTopicThreadId } from "@/lib/session/topics";
 import type { FileChangeItem } from "@/types/api";
+import { Markdown } from "@/components/events/Markdown";
 import { ConversationTurnCard } from "./ConversationTurnCard";
 import styles from "./ConversationGraph.module.css";
 
@@ -103,6 +104,7 @@ export function ConversationGraph({ onOpenDiff, onShowTurn, viewControls }: Prop
   const focusNodeId = graph.aliases.get(currentThreadId)?.get(liveTurns.at(-1)?.turnId ?? "") ?? graph.rootId;
   const activeTurn = selected.threadId === currentThreadId
     ? layout.turns.find((turn) => turn.id === selected.turn?.turnId) : undefined;
+  const selectedText = activeTurn?.prompt?.text || showTitle(selected);
   const width = PAD * 2 + graph.maxDepth * STEP_X + CARD_W;
   const height = PAD * 2 + graph.maxLane * STEP_Y + CARD_H;
   const incoming = graph.edges.filter((edge) => edge.kind === "merge" && edge.target === selected.id);
@@ -296,23 +298,34 @@ export function ConversationGraph({ onOpenDiff, onShowTurn, viewControls }: Prop
         {selected.id === liveNodeId && <span className={styles.liveText}>{t("org.running")}</span>}
       </div>
       <div className={styles.inspectorBody}>
-        <h2>{activeTurn?.prompt?.text || showTitle(selected)}</h2>
-        {selected.kind === "turn" && <>
+        <div className={styles.questionSheet}>
+          <h2 className={styles.questionTitle} data-long={selectedText.length > 100 || selectedText.includes("\n") || undefined}>
+            {selectedText}
+          </h2>
           {!!incoming.length && <div className={styles.references}>
-            <h3>{t("graph.mergedFrom")}</h3>
-            {incoming.map((edge) => {
-              const node = graph.nodes.get(edge.source)!;
-              return <div key={edge.source} className={styles.reference}>
-                <button type="button" className={styles.referenceTitle} onClick={() => { setMerge(null); setSelectedId(node.id); scrollToNode(node); }}>{showTitle(node)}</button>
-                <button type="button" className={styles.tool} aria-label={t("graph.removeLink")}
-                  onClick={() => saveLinks(links.filter((link) => link.source !== edge.source || link.target !== edge.target))}><X size={14} /></button>
-              </div>;
-            })}
+            <h3><GitMerge size={13} aria-hidden="true" />{t("graph.mergedFrom")}</h3>
+            <ul className={styles.referenceList}>
+              {incoming.map((edge) => {
+                const node = graph.nodes.get(edge.source)!;
+                return <li key={edge.source} className={styles.reference}>
+                  <button type="button" className={styles.referenceTitle} onClick={() => { setMerge(null); setSelectedId(node.id); scrollToNode(node); }}>
+                    {showTitle(node)}
+                  </button>
+                  <button type="button" className={styles.tool} aria-label={t("graph.removeLink")}
+                    onClick={() => saveLinks(links.filter((link) => link.source !== edge.source || link.target !== edge.target))}><X size={14} /></button>
+                </li>;
+              })}
+            </ul>
           </div>}
+        </div>
+        {selected.kind === "turn" && <div className={styles.inspectorAnswer}>
           {activeTurn ? <ConversationTurnCard turn={{ ...activeTurn, prompt: activeTurn.prompt?.images?.length ||
             activeTurn.prompt?.attachments?.length ? activeTurn.prompt : undefined }} onOpenDiff={onOpenDiff} />
-            : selected.turn?.answer && <p className={styles.preview}>{selected.turn.answer}</p>}
-        </>}
+            : selected.turn?.answer && <section className={styles.answerExcerpt}>
+              <h3 className={styles.excerptLabel}>{t("graph.replyExcerpt")}</h3>
+              <div className={styles.excerptBody}><Markdown>{selected.turn.answer}</Markdown></div>
+            </section>}
+        </div>}
       </div>
       <div className={styles.actions}>
         <button type="button" disabled={topics.busy && selected.threadId !== currentThreadId}

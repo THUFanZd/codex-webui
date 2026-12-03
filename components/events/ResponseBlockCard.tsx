@@ -165,20 +165,20 @@ export function ResponseBlockCard({
       : () => setInternalExpanded((v) => !v);
 
   return (
-    <div className="timeline-item group relative flex gap-3 py-2 px-2">
+    <div className="response-block timeline-item group relative flex gap-3 py-2 px-2">
       {/* 头像：无边框无背景，仅 logo 本身 */}
-      <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center">
+      <div className="response-avatar mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={codexLogoSrc} alt="codex" className="h-6 w-6" />
       </div>
 
-      <div className="flex-1 min-w-0">
+      <div className="response-content flex-1 min-w-0">
         {/* 头部：名字 + 时间戳（头像名字在最顶部） */}
-        <div className="mb-1.5 flex items-center gap-2">
+        <div className="response-header mb-1.5 flex items-center gap-2">
           <span className="text-sm font-semibold text-foreground">codex</span>
           {timestamp && (
             <span
-              className="text-xs text-[hsl(var(--muted-foreground))]"
+              className="response-time text-xs text-[hsl(var(--muted-foreground))]"
               title={new Date(timestamp).toString()}
             >
               {formatItemTime(timestamp)}
@@ -188,7 +188,7 @@ export function ResponseBlockCard({
 
         {/* 可折叠过程块（在头像名字之下） */}
         {hasProcess && (
-          <div className="my-1 rounded-lg border border-[hsl(var(--overlay)/0.08)] bg-[hsl(var(--surface-2))]">
+          <div className="response-process my-1 rounded-lg border border-[hsl(var(--overlay)/0.08)] bg-[hsl(var(--surface-2))]">
             {/* 折叠头部 */}
             <div className="flex min-w-0 items-center gap-1 rounded-lg px-2.5 py-1.5">
               {canToggle ? (
@@ -324,14 +324,14 @@ export function ResponseBlockCard({
         )}
 
         {/* 最终输出（始终展开） */}
-        {hasFinalMessage && <AssistantMessageContent message={finalAnswer} />}
+        {hasFinalMessage && <div className="response-final"><AssistantMessageContent message={finalAnswer} /></div>}
       </div>
 
       {/* 复制按钮（仅在有最终输出时显示） */}
       {hasFinalMessage && (
         <button
           onClick={copy}
-          className="absolute bottom-1 right-2 flex items-center gap-1 rounded-md p-1 text-[hsl(var(--muted-foreground))] opacity-0 transition-opacity hover:bg-[hsl(var(--overlay)/0.05)] hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 focus-ring"
+          className="response-copy absolute bottom-1 right-2 flex items-center gap-1 rounded-md p-1 text-[hsl(var(--muted-foreground))] opacity-0 transition-opacity hover:bg-[hsl(var(--overlay)/0.05)] hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 focus-ring"
           title={copied ? "已复制" : "复制"}
           aria-label={copied ? "已复制" : "复制"}
         >

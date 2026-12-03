@@ -13,7 +13,7 @@ export function AnswerTopics({ turnId }: { turnId: string }) {
   const children = topics.filter((topic) => topic.parentThreadId === threadId && topic.parentTurnId === turnId);
 
   return (
-    <div className="flex flex-wrap items-center gap-1.5 pl-11 text-xs">
+    <div className="answer-topics flex flex-wrap items-center gap-1.5 pl-11 text-xs">
       {children.map((topic) => (
         <button key={topic.threadId} type="button" disabled={busy} onClick={() => open(topic.threadId)}
           className="inline-flex max-w-full items-center gap-1.5 rounded-md bg-[hsl(var(--primary)/0.08)] px-2 py-1.5 text-[hsl(var(--primary))] disabled:opacity-40 focus-ring">
