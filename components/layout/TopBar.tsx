@@ -91,7 +91,7 @@ export function TopBar() {
     <header className="workspace-topbar flex shrink-0 items-center justify-between gap-2 border-b border-[hsl(var(--border-subtle))] bg-[hsl(var(--surface))] pl-14 pr-2 sm:pr-4 md:pl-4">
       {/* 左：会话标识 */}
       <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden lg:gap-3">
-        <div className="flex min-w-0 items-center gap-1.5">
+        <div className="workspace-status flex min-w-0 items-center gap-1.5" data-state={state.status}>
           {isRunningState ? (
             <Loader2 className="h-3 w-3 shrink-0 animate-spin text-[hsl(var(--primary))]" />
           ) : state.status === "completed" ? (

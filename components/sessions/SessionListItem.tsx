@@ -26,7 +26,8 @@ export function SessionListItem({ session, active, loading, running = false, onC
     <li>
       <button
         onClick={onClick}
-        className={`group flex w-full items-start gap-2 py-2 pr-3 text-left transition-colors focus-ring ${indented ? "pl-8" : "pl-3"} ${
+        data-active={active}
+        className={`workspace-session-row group flex w-full items-start gap-2 py-2 pr-3 text-left transition-colors focus-ring ${indented ? "pl-8" : "pl-3"} ${
           active
             ? "bg-[hsl(var(--primary)/0.08)] border-l-2 border-[hsl(var(--primary))]"
             : "hover:bg-[hsl(var(--overlay)/0.03)] border-l-2 border-transparent"

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import useSWR from "swr";
 import {
   ArrowDownRight, ArrowUpRight, GitFork, GitMerge, LocateFixed,
@@ -26,6 +26,7 @@ const EMPTY_LINKS: GraphLink[] = [];
 const EMPTY_TURNS: GraphTurn[] = [];
 
 interface Props {
+  viewControls: ReactNode;
   onOpenDiff: (item: FileChangeItem) => void;
   onShowTurn: (threadId: string, turnId?: string) => void;
 }
@@ -40,7 +41,7 @@ function position(node: GraphNode) {
   return { x: PAD + node.depth * STEP_X, y: PAD + node.lane * STEP_Y };
 }
 
-export function ConversationGraph({ onOpenDiff, onShowTurn }: Props) {
+export function ConversationGraph({ onOpenDiff, onShowTurn, viewControls }: Props) {
   const { t } = useLanguage();
   const showcase = useShowcaseMode();
   const { state } = useActiveSession();
@@ -210,18 +211,7 @@ export function ConversationGraph({ onOpenDiff, onShowTurn }: Props) {
   return <div className={styles.workspace} data-conversation-graph>
     <section className={styles.graphPanel} aria-label={t("graph.view")}>
       <div className={styles.toolbar}>
-        {merge ? <div className={styles.connectToolbar}>
-          <GitMerge size={16} aria-hidden="true" />
-          <span>{t("graph.pickSources")}</span>
-          <button type="button" className={styles.tool} onClick={() => setMerge(null)}>{t("org.cancel")}</button>
-          <button type="button" className={styles.action} disabled={!merge.sources.length} onClick={finishMerge}>
-            {t("graph.saveLinks")} ({merge.sources.length})
-          </button>
-        </div> : <div className={styles.legend}>
-          <span><i className={styles.sequenceKey} />{t("graph.flow")}</span>
-          <span><i className={styles.branchKey} />{t("graph.branch")}</span>
-          <span><i className={styles.mergeKey} />{t("graph.merge")}</span>
-        </div>}
+        <div className={styles.viewControls}>{viewControls}</div>
         <div className={styles.tools}>
           <button type="button" className={styles.tool} onClick={selectCurrent} title={t("graph.latest")} aria-label={t("graph.latest")}><LocateFixed size={15} /></button>
           <button type="button" className={styles.tool} onClick={fit} title={t("graph.fit")} aria-label={t("graph.fit")}><Maximize size={15} /></button>
@@ -230,6 +220,7 @@ export function ConversationGraph({ onOpenDiff, onShowTurn }: Props) {
           <button type="button" className={styles.tool} onClick={() => zoomBy(0.1)} aria-label={t("graph.zoomIn")}><Plus size={14} /></button>
         </div>
       </div>
+      <div className={styles.backdrop} aria-hidden="true" />
       <div ref={viewport} className={styles.viewport} onPointerDown={startPan} onPointerMove={pan}
         onPointerUp={stopPan} onLostPointerCapture={stopPan} onPointerCancel={stopPan}>
         <div className={styles.extent} style={{ width: width * zoom, height: height * zoom }}>
@@ -252,10 +243,13 @@ export function ConversationGraph({ onOpenDiff, onShowTurn }: Props) {
                 const route = y1 === corridor && corridor === y2
                   ? "M" + x1 + " " + y1 + " H" + x2
                   : "M" + x1 + " " + y1 + " H" + exit + " V" + corridor + " H" + entry + " V" + y2 + " H" + x2;
-                return <path key={edge.source + ":" + edge.target + ":" + edge.kind}
-                  d={route}
-                  className={styles[edge.kind]} markerEnd={edge.kind === "merge" ? "url(#" + arrowId + ")" : undefined}
-                  data-edge-kind={edge.kind} />;
+                return <g key={edge.source + ":" + edge.target + ":" + edge.kind}>
+                  <path d={route} className={styles[edge.kind]}
+                    markerEnd={edge.kind === "merge" ? "url(#" + arrowId + ")" : undefined}
+                    data-edge-kind={edge.kind}
+                    data-highlight={edge.target === selected.id || edge.source === selected.id || undefined} />
+                  {edge.target === liveNodeId && <path d={route} className={styles.liveRoute} />}
+                </g>;
               })}
             </svg>
             {[...graph.nodes.values()].map((node) => {
@@ -278,6 +272,20 @@ export function ConversationGraph({ onOpenDiff, onShowTurn }: Props) {
           </div>
         </div>
       </div>
+      <div className={styles.canvasFooter} data-connecting={!!merge || undefined}>
+        {merge ? <div className={styles.connectToolbar}>
+          <GitMerge size={16} aria-hidden="true" />
+          <span>{t("graph.pickSources")}</span>
+          <button type="button" className={styles.tool} onClick={() => setMerge(null)}>{t("org.cancel")}</button>
+          <button type="button" className={styles.action} disabled={!merge.sources.length} onClick={finishMerge}>
+            {t("graph.saveLinks")} ({merge.sources.length})
+          </button>
+        </div> : <div className={styles.legend}>
+          <span><i className={styles.sequenceKey} />{t("graph.flow")}</span>
+          <span><i className={styles.branchKey} />{t("graph.branch")}</span>
+          <span><i className={styles.mergeKey} />{t("graph.merge")}</span>
+        </div>}
+      </div>
       {(error || data?.threads.some((thread) => thread.unavailable && thread.threadId !== currentThreadId)) &&
         <button type="button" onClick={() => void mutate()} className={styles.retry}>{t("graph.retry")}</button>}
     </section>
@@ -289,23 +297,6 @@ export function ConversationGraph({ onOpenDiff, onShowTurn }: Props) {
       </div>
       <div className={styles.inspectorBody}>
         <h2>{activeTurn?.prompt?.text || showTitle(selected)}</h2>
-        <div className={styles.actions}>
-          <button type="button" disabled={topics.busy && selected.threadId !== currentThreadId}
-            className={styles.action} onClick={() => onShowTurn(selected.threadId, selected.turn?.turnId)}>
-            {t("graph.openChat")} <ArrowUpRight size={14} />
-          </button>
-          {selected.kind !== "turn" && <button type="button" className={styles.action}
-            disabled={topics.busy && selected.threadId !== currentThreadId}
-            onClick={() => { topics.open(selected.threadId); document.querySelector<HTMLTextAreaElement>("[data-main-composer]")?.focus(); }}>
-            {t(selected.threadId === currentThreadId ? "graph.continueChat" : "graph.switchChat")} <ArrowDownRight size={14} />
-          </button>}
-          {selected.kind === "turn" && <>
-            <button type="button" className={styles.action} disabled={!canStartMerge || !!merge || linkState.key !== linkKey}
-              onClick={() => setMerge({ target: selected.id, sources: [] })}><GitMerge size={14} />{t("graph.mergeHere")}</button>
-            {activeTurn && <button type="button" className={styles.action} disabled={running || replaying}
-              onClick={startFollowUp}><ArrowDownRight size={14} />{t("org.follow")}</button>}
-          </>}
-        </div>
         {selected.kind === "turn" && <>
           {!!incoming.length && <div className={styles.references}>
             <h3>{t("graph.mergedFrom")}</h3>
@@ -321,6 +312,23 @@ export function ConversationGraph({ onOpenDiff, onShowTurn }: Props) {
           {activeTurn ? <ConversationTurnCard turn={{ ...activeTurn, prompt: activeTurn.prompt?.images?.length ||
             activeTurn.prompt?.attachments?.length ? activeTurn.prompt : undefined }} onOpenDiff={onOpenDiff} />
             : selected.turn?.answer && <p className={styles.preview}>{selected.turn.answer}</p>}
+        </>}
+      </div>
+      <div className={styles.actions}>
+        <button type="button" disabled={topics.busy && selected.threadId !== currentThreadId}
+          className={styles.action} data-open-chat onClick={() => onShowTurn(selected.threadId, selected.turn?.turnId)}>
+          {t("graph.openChat")} <ArrowUpRight size={14} />
+        </button>
+        {selected.kind !== "turn" && <button type="button" className={styles.action}
+          disabled={topics.busy && selected.threadId !== currentThreadId}
+          onClick={() => { topics.open(selected.threadId); document.querySelector<HTMLTextAreaElement>("[data-main-composer]")?.focus(); }}>
+          {t(selected.threadId === currentThreadId ? "graph.continueChat" : "graph.switchChat")} <ArrowDownRight size={14} />
+        </button>}
+        {selected.kind === "turn" && <>
+          <button type="button" className={styles.action} disabled={!canStartMerge || !!merge || linkState.key !== linkKey}
+            onClick={() => setMerge({ target: selected.id, sources: [] })}><GitMerge size={14} />{t("graph.mergeHere")}</button>
+          {activeTurn && <button type="button" className={styles.action} disabled={running || replaying}
+            onClick={startFollowUp}><ArrowDownRight size={14} />{t("org.follow")}</button>}
         </>}
       </div>
     </aside>

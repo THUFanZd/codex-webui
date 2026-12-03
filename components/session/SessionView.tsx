@@ -35,19 +35,17 @@ export function SessionView({ onOpenDiff }: { onOpenDiff: (item: FileChangeItem)
     topics.open(threadId);
   }
 
-  return <div className="flex h-full flex-col">
-    <div className="flex shrink-0 items-center gap-1 border-b border-[hsl(var(--border-subtle))] bg-[hsl(var(--surface))] px-4 py-1.5">
-      {(["graph", "chat"] as const).map((view) => (
-        <button type="button" key={view} aria-pressed={mode === view} onClick={() => { setJump(null); choose(view); }}
-          className={"inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-medium focus-ring " +
-            (mode === view ? "bg-[hsl(var(--primary)/.12)] text-[hsl(var(--primary))]" : "text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--overlay)/.06)]")}>
-          {view === "graph" ? <GitBranch size={14} /> : <List size={14} />}{t(view === "graph" ? "graph.view" : "graph.chat")}
-        </button>
-      ))}
-    </div>
-    <div className="min-h-0 flex-1">
-      {mode === "graph" ? <ConversationGraph onOpenDiff={onOpenDiff} onShowTurn={showTurn} />
-        : <EventTimeline onOpenDiff={onOpenDiff} destination={jump} />}
-    </div>
+  const viewControls = (["graph", "chat"] as const).map((view) => (
+    <button type="button" key={view} aria-pressed={mode === view} onClick={() => { setJump(null); choose(view); }}
+      className={"workspace-view-tab inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-medium focus-ring " +
+        (mode === view ? "text-[hsl(var(--primary))]" : "text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--overlay)/.06)]")}>
+      {view === "graph" ? <GitBranch size={14} /> : <List size={14} />}{t(view === "graph" ? "graph.view" : "graph.chat")}
+    </button>
+  ));
+
+  if (mode === "graph") return <ConversationGraph onOpenDiff={onOpenDiff} onShowTurn={showTurn} viewControls={viewControls} />;
+  return <div className="workspace-chronology flex h-full flex-col">
+    <div className="workspace-viewbar flex shrink-0 items-center gap-1 border-b border-[hsl(var(--border-subtle))] px-4 py-1.5">{viewControls}</div>
+    <div className="min-h-0 flex-1"><EventTimeline onOpenDiff={onOpenDiff} destination={jump} /></div>
   </div>;
 }

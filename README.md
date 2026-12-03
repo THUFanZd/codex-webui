@@ -103,6 +103,8 @@ Use the chevron beside a branch question to expand or collapse it. Drag across t
 
 ### Conversation graph
 
+The workspace has a pixel-grain canvas, moss-green branches, and copper merge links. The graph toolbar combines view switching and zoom. The reading panel keeps its actions below the transcript, and the composer and settings share a bottom dock. The active route pulses while Codex works and respects the system’s reduced-motion setting.
+
 Open a chat to see its graph. Ordinary turns form a line, while tree-mode questions and topic forks split from their source question. Select a node to read the turn or choose **Open in chat** to find it in the timeline.
 
 To bring several branches into one question, select the destination and choose **Merge here**, then select the source questions and save. The browser keeps these links with the root chat. Choose **Original chat** for chronological order, or **Show groups** to read the existing folded records and discussion branches.

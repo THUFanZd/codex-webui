@@ -115,7 +115,7 @@ export function SessionList() {
       {/* 搜索框 */}
       <div className="px-3 py-2 border-b border-[hsl(var(--overlay)/0.05)]">
         <div className="flex items-center gap-2">
-          <div className="flex flex-1 items-center gap-1.5 rounded-md border border-[hsl(var(--overlay)/0.1)] bg-[hsl(var(--surface-2))] px-2 py-1.5">
+          <div className="workspace-search flex flex-1 items-center gap-1.5 rounded-md border border-[hsl(var(--overlay)/0.1)] bg-[hsl(var(--surface-2))] px-2 py-1.5">
             <Search className="h-3.5 w-3.5 text-[hsl(var(--muted-foreground))]" />
             <input
               value={q}
@@ -136,7 +136,7 @@ export function SessionList() {
 
       {/* 项目 / 非项目对话：两个独立的顶层视图 */}
       <div
-        className="grid grid-cols-2 gap-1 border-b border-[hsl(var(--overlay)/0.06)] bg-[hsl(var(--surface))] px-3 py-2"
+        className="workspace-tabs grid grid-cols-2 gap-1 border-b border-[hsl(var(--overlay)/0.06)] bg-[hsl(var(--surface))] px-3 py-2"
         role="tablist"
         aria-label={t("sessions.categories")}
       >
@@ -299,7 +299,7 @@ function SessionGroup({
           setCollapsed((v) => !v);
         }}
         onContextMenu={handleContextMenu}
-        className="sticky top-0 z-10 group flex w-full items-start gap-1.5 bg-[hsl(var(--surface))] px-3 py-1.5 text-left hover:bg-[hsl(var(--overlay)/0.03)] transition-colors focus-ring border-b border-[hsl(var(--overlay)/0.05)]"
+        className="workspace-project-row sticky top-0 z-10 group flex w-full items-start gap-1.5 bg-[hsl(var(--surface))] px-3 py-1.5 text-left hover:bg-[hsl(var(--overlay)/0.03)] transition-colors focus-ring border-b border-[hsl(var(--overlay)/0.05)]"
         title={cwd}
       >
         <Folder className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[hsl(var(--muted-foreground))]" />

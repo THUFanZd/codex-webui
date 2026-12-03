@@ -69,7 +69,7 @@ export function EventTimeline({ onOpenDiff, destination }: { onOpenDiff: (item: 
     return () => cancelAnimationFrame(frame);
   }, [destination, grouped, jump, layout.turns, state.isReplay, state.resumeSessionId, state.status, state.threadId]);
   return <div className="relative flex h-full flex-col bg-background">
-    <div className="flex shrink-0 items-start justify-end gap-2 border-b border-[hsl(var(--border-subtle))] bg-[hsl(var(--surface))] px-4 py-1.5">
+    <div className="workspace-thread-toolbar flex shrink-0 items-start justify-end gap-2 border-b border-[hsl(var(--border-subtle))] bg-[hsl(var(--surface))] px-4 py-1.5">
       <TopicTree />
       {(layout.doc.groups.length > 0 || grouped) && <button type="button" aria-pressed={grouped}
         onClick={() => setGrouped(!grouped)} className="rounded-md px-2 py-1 text-xs text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--overlay)/0.05)] focus-ring">

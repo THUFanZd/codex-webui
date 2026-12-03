@@ -62,14 +62,14 @@
   line-height: 16px;
   white-space: nowrap;
   border: 1px solid hsl(var(--border) / .8);
-  border-radius: 7px;
-  background: hsl(var(--background) / .94);
+  border-radius: 3px;
+  background: hsl(var(--background) / .96);
   box-shadow: 0 1px 3px rgb(0 0 0 / .04);
 }
-.dot { width: 5px; height: 5px; border-radius: 50%; background: #7d918b; flex-shrink: 0; }
-.root[data-mood="running"] .dot { background: #58a591; }
-.root[data-mood="attention"] .dot { background: #ce992d; }
-.root[data-mood="completed"] .dot { background: #438b70; }
+.dot { width: 5px; height: 5px; border-radius: 0; background: hsl(var(--muted-foreground)); flex-shrink: 0; }
+.root[data-mood="running"] .dot { background: hsl(var(--primary)); }
+.root[data-mood="attention"] .dot { background: hsl(var(--accent)); }
+.root[data-mood="completed"] .dot { background: hsl(var(--primary)); }
 .controls {
   display: flex;
   height: 28px;
@@ -77,8 +77,8 @@
   align-items: center;
   padding: 0 2px;
   margin-top: 2px;
-  border-radius: 8px;
-  background: hsl(var(--background) / .92);
+  border-radius: 3px;
+  background: hsl(var(--background) / .96);
   border: 1px solid hsl(var(--border) / .55);
 }
 .controls button {
@@ -92,7 +92,7 @@
   color: hsl(var(--muted-foreground));
   cursor: pointer;
 }
-.controls button:hover { color: hsl(var(--foreground)); background: hsl(var(--muted)); }
+.controls button:hover { color: hsl(var(--foreground)); background: hsl(var(--primary) / .15); }
 .restore {
   position: fixed;
   z-index: 35;

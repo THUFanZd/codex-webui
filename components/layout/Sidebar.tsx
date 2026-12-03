@@ -38,16 +38,16 @@ export function Sidebar() {
     {open && <button type="button" tabIndex={-1} aria-label={t("sidebar.close")} onClick={() => setOpen(false)}
       className="fixed inset-0 z-40 bg-[hsl(var(--overlay)/0.25)] md:hidden" />}
     <aside id="workspace-sidebar" data-open={open} className="workspace-sidebar flex shrink-0 flex-col border-r border-[hsl(var(--border))]">
-      <div className="space-y-4 px-4 pb-4 pt-5">
+      <div className="workspace-sidebar-brand space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2">
-            <Terminal className="h-4 w-4 shrink-0 text-[hsl(var(--primary))]" />
-            <span className="truncate text-sm font-semibold tracking-tight">codex<span className="font-normal text-[hsl(var(--muted-foreground))]">-webui</span></span>
+          <div className="workspace-brand">
+            <span className="workspace-emblem" aria-hidden="true"><Terminal size={16} /></span>
+            <span className="workspace-brand-type truncate">codex<span className="font-normal text-[hsl(var(--muted-foreground))]">-webui</span></span>
           </div>
           <div className="workspace-tools flex items-center gap-1.5"><ThemeToggle /><LanguageToggle /></div>
         </div>
         <button onClick={newSession}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-[hsl(var(--primary)/0.2)] bg-[hsl(var(--surface))] px-3 py-2 text-xs font-medium text-[hsl(var(--primary))] transition-colors hover:border-[hsl(var(--primary)/0.4)] hover:bg-[hsl(var(--primary)/0.05)] focus-ring">
+          className="workspace-new inline-flex w-full items-center gap-2 border border-[hsl(var(--primary)/0.2)] bg-[hsl(var(--surface))] px-3 py-2 text-xs font-medium text-[hsl(var(--primary))] transition-colors hover:border-[hsl(var(--primary)/0.4)] hover:bg-[hsl(var(--primary)/0.05)] focus-ring">
           <Plus className="h-3.5 w-3.5" />{t("sidebar.newSession")}
         </button>
       </div>

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "./workspace.css";
 import "katex/dist/katex.min.css";
 import { ActiveSessionProvider } from "@/stores/active-session";
 import { ToastProvider } from "@/stores/toast";

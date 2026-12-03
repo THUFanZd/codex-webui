@@ -334,7 +334,9 @@ Run `node --test tests/companion.test.cjs` for the pure state, storage, sprite-d
 
 ## Workspace appearance / 工作区外观
 
-The visual layer keeps the existing conversation layout document, session reducer and execution paths. `app/globals.css` defines blue-grey light/dark tokens, the periwinkle discussion accent, reading rhythm, responsive chrome and branch connectors. The workspace uses background/surface separation; rectangles follow their role rather than one universal radius. The composer uses a quiet border and a subtle focus ring instead of a focus shadow. Microsoft YaHei remains first in the Chinese system font stack; code and paths retain monospace.
+`app/globals.css` defines light and dark tokens for reading surfaces, moss accents, and copper merge links. `app/workspace.css` applies the tokens to the shell, conversation list, composer, and welcome panel. The two local `public/workspace-grain-*.png` textures give the welcome panel and graph canvas a pixel grain. Microsoft YaHei remains first for Chinese text and code retains monospace.
+
+`ConversationGraph.module.css` draws the canvas grid, marks selected routes and adds a stepped pulse to the incoming edge of the running turn. The decorative layers do not capture pointer events, and the pulse is disabled by the reduced-motion setting. The graph toolbar holds the view and zoom controls, the footer holds the legend and merge controls, and the inspector keeps its actions below the scrollable turn. The composer and configuration sit together in the bottom dock.
 
 `ConversationRegion` adds structural rails, nested branch markers and a one-line collapsed header. Its follow-up controls call the same layout actions. `ConversationTurnCard` adds a reading container; virtualized row transforms remain owned by `EventTimeline`, and row height changes continue to use its existing `measureElement`/ResizeObserver path. New disclosure animation changes opacity only, and send feedback changes only the local button transform. The old unconditional timeline entrance animation is disabled; a reduced-motion media query covers existing and new controls.
 

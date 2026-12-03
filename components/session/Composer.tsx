@@ -337,8 +337,8 @@ export function Composer() {
   return (
     <div className="composer-shell shrink-0 border-t border-[hsl(var(--border-subtle))] bg-[hsl(var(--surface))] px-3 pb-3 pt-3 sm:px-5">
       <div className="conversation-width mx-auto">
-        <div className="mb-2 flex flex-wrap items-center gap-2">
-          <div role="group" aria-label={t("org.modeLabel")} className="inline-flex rounded-lg bg-[hsl(var(--surface-2))] p-1">
+        <div className="workspace-command-head mb-2 flex flex-wrap items-center gap-2">
+          <div role="group" aria-label={t("org.modeLabel")} className="composer-modes inline-flex rounded-lg bg-[hsl(var(--surface-2))] p-1">
             {(["normal", "tree", "fold"] as const).map((mode) => (
               <button key={mode} type="button" aria-pressed={layout.doc.mode === mode}
                 disabled={!layout.ready}
@@ -369,7 +369,7 @@ export function Composer() {
             {state.error}
           </p>
         )}
-        {layout.doc.drafts.length > 0 && <div className="mb-3 rounded-lg border border-[hsl(var(--primary)/0.18)] bg-[hsl(var(--primary)/0.025)] p-3" aria-label={t("org.drafts")}>
+        {layout.doc.drafts.length > 0 && <div className="composer-draft-queue mb-3 rounded-lg border border-[hsl(var(--primary)/0.18)] bg-[hsl(var(--primary)/0.025)] p-3" aria-label={t("org.drafts")}>
           <div className="mb-2 flex items-center gap-2 text-xs font-medium text-[hsl(var(--muted-foreground))]"><GitBranch className="h-3.5 w-3.5 text-[hsl(var(--primary))]" />{t("org.drafts")}<span className="rounded bg-[hsl(var(--primary)/0.09)] px-1.5 text-[hsl(var(--primary))]">{layout.doc.drafts.length}</span></div>
           <div className="max-h-40 space-y-2 overflow-y-auto">
             {layout.doc.drafts.map((draft) => <div key={draft.id} className="draft-row flex items-center gap-2 pl-2.5">
@@ -382,7 +382,7 @@ export function Composer() {
             </div>)}
           </div>
         </div>}
-        <div className="relative">
+        <div className="workspace-command-field relative">
           {/* slash 命令补全菜单 */}
           {slashOpen && filteredCommands.length > 0 && (
             <SlashCommandMenu
@@ -455,7 +455,7 @@ export function Composer() {
           </div>
         </div>
 
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 px-0.5">
+        <div className="workspace-command-meta mt-2 flex flex-wrap items-center justify-between gap-2 px-0.5">
           <span className="inline-flex h-6 items-center gap-1.5 text-[11px] text-[hsl(var(--muted-foreground))]">
             {resumeId ? (
               <>

@@ -45,23 +45,22 @@ function AppShellContent() {
   const hasContent = state.timeline.length > 0 || state.status !== "idle";
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-background text-foreground">
+    <div className="workspace-shell flex h-screen w-screen overflow-hidden bg-background text-foreground">
       {/* 左栏 */}
       <Sidebar />
 
       {/* 右栏 */}
-      <div className="flex flex-1 flex-col min-w-0">
+      <div className="workspace-main-column flex min-w-0 flex-1 flex-col">
         <TopBar />
-        <main className="flex-1 min-h-0 overflow-hidden">
+        <main className="workspace-stage min-h-0 flex-1 overflow-hidden">
           {hasContent ? <SessionView onOpenDiff={openDiff} /> : <EmptyState />}
         </main>
 
-        {/* 输入框：空状态与会话状态均显示，便于新建对话后直接输入 */}
-        <Composer />
-
-        {/* 配置面板：始终在主区域底部（对话框下方），每会话独立 */}
-        <div className="shrink-0 border-t border-[hsl(var(--overlay)/0.05)] bg-[hsl(var(--surface))]">
-          <ConfigPanel />
+        <div className="workspace-command-dock shrink-0">
+          <Composer />
+          <div className="workspace-config shrink-0 border-t border-[hsl(var(--overlay)/0.05)] bg-[hsl(var(--surface))]">
+            <ConfigPanel />
+          </div>
         </div>
       </div>
 
