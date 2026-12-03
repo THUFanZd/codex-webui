@@ -207,6 +207,12 @@ Theme and interface language both default to following the operating system when
 
 For rich hover details, use one tooltip implementation per trigger. Do not combine a native `title` attribute with a custom `role="tooltip"` surface: browsers will display both. The context-usage trigger is keyboard-focusable and exposes only the custom tooltip through `aria-describedby`.
 
+## Conversation graph
+
+`SessionView` defaults to the graph and can switch to the chronological timeline. The timeline can still show the existing message groups. `GET /api/sessions/:id/graph` reads outlines for the root and its Web UI topic forks from the retained rollout history. The live timeline supplies the current chat's turns, including the in-progress question. Native turn IDs identify shared history once even when a fork contains an inherited prefix.
+
+`buildConversationGraph` derives the sequence and branch edges from question order, the organizer's parent links, and native fork points. The browser stores manual merge edges per root under `codex-webui-graph-v1:<root-id>`. Only question nodes can be linked, and links that would introduce a cycle are rejected. Merge edges change the graph without changing the Codex prompt or history.
+
 ## Conversation organization
 
 The event stream remains chronological. lib/session/conversation-layout.ts projects whole question/answer turns and assigns question-order keys so live pending IDs and historical IDs can differ. Tree/fold regions refer to those keys; they never rewrite rollout files. Range regrouping validates contiguity, removes overlapping membership and reparents surviving branches.

@@ -101,6 +101,12 @@ The default port is 3000. If it is occupied, use `npm run dev -- --port 3001` or
 
 Use the chevron beside a branch question to expand or collapse it. Drag across the question text to select and copy it.
 
+### Conversation graph
+
+Open a chat to see its graph. Ordinary turns form a line, while tree-mode questions and topic forks split from their source question. Select a node to read the turn or choose **Open in chat** to find it in the timeline.
+
+To bring several branches into one question, select the destination and choose **Merge here**, then select the source questions and save. The browser keeps these links with the root chat. Choose **Original chat** for chronological order, or **Show groups** to read the existing folded records and discussion branches.
+
 ### Fork a topic
 
 Choose **New topic** beneath a finished answer and name the topic. Codex creates a separate chat with the history through that answer. Create several topics from the same answer, or fork another topic from a reply inside a topic. Open a topic beneath its source answer or use **Topic tree** to move between the main chat and its branches.

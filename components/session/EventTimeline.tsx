@@ -1,29 +1,34 @@
 "use client";
 
-import { useRef, useEffect, useState, useMemo } from "react";
+import { useRef, useEffect, useState, useMemo, useCallback } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ListChecks, GitBranch } from "lucide-react";
 import type { FileChangeItem } from "@/types/api";
 import { useActiveSession } from "@/stores/active-session";
 import { useConversationLayout } from "@/stores/conversation-layout";
-import { layoutUnits } from "@/lib/session/conversation-layout";
+import { emptyLayout, layoutUnits } from "@/lib/session/conversation-layout";
 import { useLanguage } from "@/components/i18n/LanguageProvider";
 import { ConversationTurnCard } from "./ConversationTurnCard";
 import { ConversationRegion } from "./ConversationRegion";
 import { MessageRangeEditor } from "./MessageRangeEditor";
 import { ConversationNav } from "./ConversationNav";
 import { TopicTree } from "./TopicControls";
+import type { ChatJump } from "./SessionView";
 
-export function EventTimeline({ onOpenDiff }: { onOpenDiff: (item: FileChangeItem) => void }) {
+const nativeLayout = emptyLayout();
+
+export function EventTimeline({ onOpenDiff, destination }: { onOpenDiff: (item: FileChangeItem) => void; destination?: ChatJump | null }) {
   const { state } = useActiveSession();
   const layout = useConversationLayout();
   const { t } = useLanguage();
   const [editing, setEditing] = useState(false);
+  const [grouped, setGrouped] = useState(false);
+  const handled = useRef<ChatJump | null>(null);
   const [activeAnchor, setActiveAnchor] = useState(-1);
   const scroll = useRef<HTMLDivElement>(null);
   const following = useRef(true);
   const previousSession = useRef<string | null>(null);
-  const units = useMemo(() => layoutUnits(layout.turns, layout.doc), [layout.turns, layout.doc]);
+  const units = useMemo(() => layoutUnits(layout.turns, grouped ? layout.doc : nativeLayout), [layout.turns, layout.doc, grouped]);
   const virtualizer = useVirtualizer({
     count: units.length, getScrollElement: () => scroll.current,
     getItemKey: (index) => units[index].id,
@@ -34,27 +39,44 @@ export function EventTimeline({ onOpenDiff }: { onOpenDiff: (item: FileChangeIte
     const changed = previousSession.current !== state.threadId;
     previousSession.current = state.threadId;
     if (changed) following.current = true;
-    if (!following.current) return;
+    if ((destination && handled.current !== destination && destination.threadId === state.resumeSessionId) || !following.current) return;
     const frame = requestAnimationFrame(() => { if (scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight; });
     return () => cancelAnimationFrame(frame);
-  }, [state.timeline.length, state.threadId]);
-  const anchors = layout.turns.filter((turn) => turn.prompt).map((turn) => ({
-    id: turn.id, index: layout.turns.indexOf(turn), preview: turn.prompt!.text.slice(0, 120),
-  }));
-  const jump = (index: number) => {
+  }, [destination, state.timeline.length, state.threadId, state.resumeSessionId]);
+  const anchors = useMemo(() => layout.turns.flatMap((turn, index) => turn.prompt ? [{
+    id: turn.id, index, preview: turn.prompt.text.slice(0, 120),
+  }] : []), [layout.turns]);
+  const jump = useCallback((index: number) => {
     const turn = layout.turns[index];
     if (!turn) return;
-    layout.openTurn(turn.id);
+    following.current = false;
+    if (grouped) layout.openTurn(turn.id);
     const unit = units.findIndex((entry) => entry.kind === "turn" ? entry.turn.id === turn.id : entry.region.nodes.some((node) => node.turnId === turn.id));
     if (unit >= 0) virtualizer.scrollToIndex(unit, { align: "start" });
     window.setTimeout(() => document.getElementById("conversation-" + turn.id)?.scrollIntoView({ block: "nearest" }), 100);
     setActiveAnchor(anchors.findIndex((anchor) => anchor.index === index));
-  };
+  }, [anchors, grouped, layout, units, virtualizer]);
+  useEffect(() => {
+    if (!destination || handled.current === destination || grouped) return;
+    const threadId = state.resumeSessionId ?? state.threadId;
+    if (threadId !== destination.threadId || (state.isReplay && state.status === "running")) return;
+    const index = layout.turns.findIndex((turn) => turn.id === destination.turnId);
+    if (index < 0) return;
+    const frame = requestAnimationFrame(() => {
+      handled.current = destination;
+      jump(index);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [destination, grouped, jump, layout.turns, state.isReplay, state.resumeSessionId, state.status, state.threadId]);
   return <div className="relative flex h-full flex-col bg-background">
     <div className="flex shrink-0 items-start justify-end gap-2 border-b border-[hsl(var(--border-subtle))] bg-[hsl(var(--surface))] px-4 py-1.5">
       <TopicTree />
+      {(layout.doc.groups.length > 0 || grouped) && <button type="button" aria-pressed={grouped}
+        onClick={() => setGrouped(!grouped)} className="rounded-md px-2 py-1 text-xs text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--overlay)/0.05)] focus-ring">
+        {t(grouped ? "graph.ungrouped" : "graph.grouped")}
+      </button>}
       <button disabled={!layout.turns.length || state.status === "running" || !layout.ready}
-        onClick={() => setEditing(true)} className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--overlay)/0.05)] disabled:opacity-35 focus-ring">
+        onClick={() => { setGrouped(true); setEditing(true); }} className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--overlay)/0.05)] disabled:opacity-35 focus-ring">
         <ListChecks className="h-3.5 w-3.5" />{t("org.edit")}
       </button>
     </div>
@@ -71,7 +93,7 @@ export function EventTimeline({ onOpenDiff }: { onOpenDiff: (item: FileChangeIte
               <div id={"conversation-" + unit.turn.id}>
                 <ConversationTurnCard turn={unit.turn} onOpenDiff={onOpenDiff} />
                 {unit.turn.items.some((item) => item.type === "agent_message") && <div className="mt-1 flex justify-end">
-                  <button onClick={() => { layout.beginAt(unit.turn.id); document.querySelector<HTMLTextAreaElement>("[data-main-composer]")?.focus(); }}
+                  <button onClick={() => { setGrouped(true); layout.beginAt(unit.turn.id); document.querySelector<HTMLTextAreaElement>("[data-main-composer]")?.focus(); }}
                     className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--primary))] focus-ring">
                     <GitBranch className="h-3 w-3" />{t("org.siblings")}
                   </button>

@@ -272,3 +272,42 @@ test("sending is blocked while the current rollout is archived and restored afte
     else process.env.CODEX_HOME = original;
   }
 });
+
+test("the conversation graph keeps native fork prefixes unique and accepts acyclic merges", () => {
+  const { buildConversationGraph, canMerge } = require("../lib/session/conversation-graph.ts");
+  const turn = (codexTurnId, index) => ({
+    turnId: "question-" + index, codexTurnId, prompt: codexTurnId, answer: "",
+  });
+  const first = turn("paper", 0);
+  const background = turn("background", 1);
+  const method = turn("method", 2);
+  const results = turn("results", 3);
+  const redesign = turn("redesign", 4);
+  const branch = turn("evidence", 4);
+  const history = { rootThreadId: "main", threads: [
+    { threadId: "main", turns: [first, background, method, results, redesign] },
+    { threadId: "topic", topic: { threadId: "topic", parentThreadId: "main", parentTurnId: "results", title: "Evidence" },
+      turns: [first, background, method, results, branch] },
+  ] };
+  const layouts = new Map([["main", { groups: [{
+    type: "tree", anchorTurnId: first.turnId, nodes: [background, method, results].map((turn) => ({
+      turnId: turn.turnId, id: turn.codexTurnId, parentId: null,
+    })),
+  }] }]]);
+  const target = "turn:redesign";
+  const links = ["turn:background", "turn:method", "turn:evidence"].map((source) => ({ source, target }));
+  const graph = buildConversationGraph(history, layouts, links);
+  assert.equal([...graph.nodes.values()].filter((node) => node.kind === "turn").length, 6);
+  assert.deepEqual(graph.edges.filter(({ source }) => source === "turn:paper").map(({ target }) => target),
+    ["turn:background", "turn:method", "turn:results"]);
+  assert.equal(graph.edges.find(({ target }) => target === "fork:topic").source, "turn:results");
+  assert.equal(graph.aliases.get("topic").get("question-0"), "turn:paper");
+  assert.deepEqual(graph.edges.filter(({ kind }) => kind === "merge").map(({ source, target }) => ({ source, target })), links);
+  assert.ok(graph.nodes.get(target).depth > graph.nodes.get("turn:evidence").depth);
+  assert.equal(canMerge(target, "turn:background", graph.edges), false);
+
+  const linear = buildConversationGraph({ rootThreadId: "main", threads: [history.threads[0]] }, new Map(), []);
+  assert.equal(linear.maxLane, 0);
+  assert.equal(linear.maxDepth, 5);
+  assert.ok(linear.edges.every((edge) => edge.kind === "sequence"));
+});
