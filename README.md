@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="#folded-records">Folded records</a> &nbsp;·&nbsp; <a href="#question-tree">Question tree</a> &nbsp;·&nbsp; <a href="#web-companion">Web companion</a><br />
+  <a href="#conversation-graph">Conversation graph</a> &nbsp;·&nbsp; <a href="#folded-records">Folded records</a> &nbsp;·&nbsp; <a href="#web-companion">Web companion</a><br />
   <a href="#quick-start">Quick start</a> &nbsp;·&nbsp;
   <a href="#local-demo">Local demo</a> &nbsp;·&nbsp;
   <a href="./DEVELOPMENT.md">Development</a> &nbsp;·&nbsp;
@@ -18,35 +18,44 @@
   <a href="./README.zh-CN.md">简体中文</a>
 </p>
 
+## Conversation graph
+
+Follow a conversation from the first question through its branches. Here, **Dashboard UX** and **Release metrics** each get a topic fork. The two copper dashed lines bring their findings into **What should ship in v1?**.
+
+![Two moss-green topic branches lead to separate questions, which connect through copper dashed arrows to the selected v1 question and its reply](./docs/readme/conversation-graph.webp)
+
+1. From an answer, choose **New topic** to start a branch with its own Codex chat.
+2. To connect branches, select the destination question, click **Merge here**, select the source questions, and click **Save links**.
+3. Click any question node to read its question, merge sources, and Codex reply on the right.
+
+<details>
+<summary>See the selected node up close</summary>
+
+![The node's question, two linked source questions, and the full Codex reply](./docs/readme/node-reader.webp)
+
+</details>
+
 ## Folded records
 
 Keep a prompt, its execution, and the final reply in one record. Click the title to expand it.
 
 **Collapsed**
 
-![A completed turn reduced to one record row](./docs/readme/folded-record.jpg)
+![The release dashboard turn collapsed to one row](./docs/readme/folded-record.webp)
 
-**Expanded excerpt**
+**Expanded**
 
-![The same record expanded with the prompt, command and file-change counts, and the final reply](./docs/readme/fold-expanded.jpg)
-
-## Question tree
-
-Record sibling questions, send them individually, and follow up under a specific answer. In this example, the release-version question is nested under the metrics question. The empty-state question is a sibling.
-
-![Two sibling questions and an indented follow-up under the first answer](./docs/readme/question-tree.jpg)
-
-Display modes share the same Codex session. The browser saves groups, collapsed states, and drafts per session.
+![The same record expanded with its question, execution summary, and final reply](./docs/readme/fold-expanded.webp)
 
 ## Web companion
 
-Drag the companion to a free spot in the workspace. Its status follows the current task, and **Show companion** brings it back after hiding.
+Drag the companion to a free spot in the workspace. Its status follows the current task. Click **Show companion** to bring it back after hiding it.
 
 | Visible | Hidden |
 | :---: | :---: |
-| ![Companion in its new position with status and controls](./docs/readme/web-companion.jpg) | ![Show companion button after hiding the companion](./docs/readme/companion-restore.jpg) |
+| ![Companion after dragging, with its status and controls](./docs/readme/web-companion.webp) | ![Show companion button after hiding the companion](./docs/readme/companion-restore.webp) |
 
-<sub>All images come from the local demo with fictional data.</sub>
+<sub>Screenshots show the current interface with fictional data.</sub>
 
 ## Quick start
 
@@ -101,13 +110,7 @@ The default port is 3000. If it is occupied, use `npm run dev -- --port 3001` or
 
 Use the chevron beside a branch question to expand or collapse it. Drag across the question text to select and copy it.
 
-### Conversation graph
-
-The workspace has a pixel-grain canvas, moss-green branches, and copper merge links. The graph toolbar combines view switching and zoom. The reading panel separates the question and merge sources from the reply, with copy beside the reply header. Its actions stay below the transcript, and the composer and settings share a bottom dock. The active route pulses while Codex works and respects the system’s reduced-motion setting.
-
-Open a chat to see its graph. Ordinary turns form a line, while tree-mode questions and topic forks split from their source question. Select a node to read the turn or choose **Open in chat** to find it in the timeline.
-
-To bring several branches into one question, select the destination and choose **Merge here**, then select the source questions and save. The browser keeps these links with the root chat. Choose **Original chat** for chronological order, or **Show groups** to read the existing folded records and discussion branches.
+Choose **Original chat** for chronological order or **Show groups** to read folded records and discussion branches. **Open in chat** jumps from the selected graph node to its message in the timeline. The browser saves merge links with the root chat.
 
 ### Fork a topic
 
